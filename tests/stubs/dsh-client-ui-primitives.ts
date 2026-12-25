@@ -1,5 +1,5 @@
 /**
- * Test-time stand-in for `@deepseek-ai/dsh-client-ui-primitives`.
+ * Test-time stand-in for `@deepseek-ai/dsh-client-ui-primitives/client`.
  *
  * The plugin's browser half resolves the real library from the page's shared
  * module table, which does not exist in the unit suite; the vitest config

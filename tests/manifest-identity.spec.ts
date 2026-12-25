@@ -12,7 +12,11 @@ import { describe, expect, it } from 'vitest'
 const root = fileURLToPath(new URL('..', import.meta.url))
 const read = (relative: string): string => readFileSync(new URL(relative, `file://${root}`), 'utf8')
 
-const manifest = JSON.parse(read('package.json')) as { name: string }
+const manifest = JSON.parse(read('package.json')) as {
+  name: string
+  engines?: Record<string, string>
+  dsh?: { client?: { inject?: string[] } }
+}
 const patch = read('cordis.patch.yml')
 const build = read('tsdown.config.ts')
 /** Module name the profile resolves in the loader row. */
@@ -26,9 +30,21 @@ describe('published identity', () => {
   })
 
   it('registers the client bundle under the package name, so the boot graph finds it', () => {
-    // The banner and the injected stylesheet both derive from this one id.
+    // The banner and the stylesheet metadata both derive from this one id.
     const id = /const PLUGIN_ID = '([^']+)'/.exec(build)?.[1]
     expect(id).toBe(manifest.name)
+  })
+
+  it('declares support for the DSH 0.3 line and its Node floor', () => {
+    expect(manifest.engines?.dsh).toBe('^0.3.0-rc.5')
+    expect(manifest.engines?.node).toBe('^24.22.3 || >=26.13.1')
+  })
+
+  it('declares the client modules its bundle loads from the shared module table', () => {
+    expect(manifest.dsh?.client?.inject).toEqual(expect.arrayContaining([
+      '@deepseek-ai/dsh-client-ui-primitives',
+      '@deepseek-ai/dsh-client-ui-slots',
+    ]))
   })
 
   it('keeps the settings namespace stable across renames, so stored prompts survive', () => {

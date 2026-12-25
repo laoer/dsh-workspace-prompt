@@ -16,8 +16,8 @@
 
 import { useEffect, useState } from 'react'
 import type { CSSProperties, JSX } from 'react'
-import { IconEditOutlineRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { HostObservable, InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import { IconEditOutlineRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { HostObservable, InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 // Type-only: the sessions-list snapshot the `useSessions` standard seat selects
 // over. The selector parameters below carry explicit annotations, the same way
 // the settings section annotates its own hook call.

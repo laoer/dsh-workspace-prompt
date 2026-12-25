@@ -8,9 +8,8 @@ export default defineConfig({
   resolve: {
     alias: {
       '@deepseek-ai/dsh-llm': stub('dsh-llm'),
-      // Exact match only: the icons the chip renders come from this package's
-      // root entry, never from a subpath.
-      '@deepseek-ai/dsh-client-ui-primitives': stub('dsh-client-ui-primitives'),
+      // Exact match only: the plugin's browser code imports the client subpath.
+      '@deepseek-ai/dsh-client-ui-primitives/client': stub('dsh-client-ui-primitives'),
     },
   },
   test: {

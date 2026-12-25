@@ -7,7 +7,7 @@
  * spec pins the two properties that only the real runtime exhibits: the plugin's
  * `ctx.on` listener participates in the waterfall, and the decision an inner
  * listener settled reaches it with its own marks intact (`startsRequestSeries`,
- * which the 0.2.x goal-round driver sets) while the prompt is folded in.
+ * which a goal-round driver may set) while the prompt is folded in.
  */
 
 import { Context } from '@deepseek-ai/cordis'

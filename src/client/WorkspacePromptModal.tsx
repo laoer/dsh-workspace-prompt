@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { JSX } from 'react'
+import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { workspacePromptModal } from './stores'
 import { zh } from './locales'
 

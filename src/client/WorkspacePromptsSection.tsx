@@ -21,12 +21,12 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { JSX, ReactNode } from 'react'
 import {
   Button, IconChevronRightOutlineRegular, IconFolderCloseRegular, IconPlusOutlineRegular, Menu, Switch,
-} from '@deepseek-ai/dsh-client-ui-primitives'
-import type { MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { HostObservable, InjectFace, PropsLocale, PropsRuntime, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { HostObservable, InjectFace, PropsLocale, PropsRuntime, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { WorkspacePromptsState } from './stores'
 import { mergePromptRows, type WorkspacePromptRow } from './rows'
 import { unconfiguredWorkspaces, type WorkspaceForPicker } from './workspaces'

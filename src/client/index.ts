@@ -56,7 +56,7 @@ import { en, zh, type WorkspacePromptKey } from './locales'
 
 export const inject = ['slots', 'commandUi', 'sessions', 'remote', 'configForms', 'locale']
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     'workspace-prompt': WorkspacePromptKey
   }

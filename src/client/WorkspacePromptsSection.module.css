@@ -7,7 +7,9 @@
  * `--dsw-alias-*` token, so light and dark themes share one stylesheet.
  *
  * Class names are scoped by the client bundle's CSS-module plugin (prefix
- * `wsp-`), so nothing here can collide with the shell or another plugin.
+ * `wsp-`), so nothing here can collide with the shell or another plugin. The
+ * bundle registers this text as renderer-owned stylesheet metadata instead of
+ * injecting a style element itself.
  */
 
 .section {

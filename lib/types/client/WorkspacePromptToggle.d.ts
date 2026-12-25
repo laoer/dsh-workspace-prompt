@@ -14,7 +14,7 @@
  * localized copy.
  */
 import type { JSX } from 'react';
-import type { HostObservable, InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots';
+import type { HostObservable, InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client';
 import type { WorkspacePromptsState } from './stores';
 /** Registrant-side business face of the composer chip. */
 export interface WorkspacePromptChipInjected {

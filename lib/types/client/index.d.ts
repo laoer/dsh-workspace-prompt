@@ -25,7 +25,7 @@
 import type { Context as ClientContext } from '@deepseek-ai/cordis';
 import { type WorkspacePromptKey } from './locales';
 export declare const inject: string[];
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
     interface LocaleNamespaceMap {
         'workspace-prompt': WorkspacePromptKey;
     }

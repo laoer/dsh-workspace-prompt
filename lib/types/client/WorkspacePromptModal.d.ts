@@ -1,3 +1,4 @@
+import type { JSX } from 'react';
 /**
  * Frame-wide modal (registered into `shell.overlay`) that edits the prompt
  * configured for the workspace the current session runs in. Opened by the

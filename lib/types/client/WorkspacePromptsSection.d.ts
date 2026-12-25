@@ -19,7 +19,8 @@
  * form, and every write surface stays disabled while the form is loading or the
  * Host document refuses writes.
  */
-import type { HostObservable, InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots';
+import type { JSX } from 'react';
+import type { HostObservable, InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client';
 import type { WorkspacePromptsState } from './stores';
 /** Registrant-side business face for the settings overview section. */
 export interface WorkspacePromptsSectionInjected {
