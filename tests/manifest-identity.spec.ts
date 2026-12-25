@@ -36,7 +36,7 @@ describe('published identity', () => {
   })
 
   it('declares support for the DSH 0.3 line and its Node floor', () => {
-    expect(manifest.engines?.dsh).toBe('^0.3.0-rc.5')
+    expect(manifest.engines?.dsh).toBe('^0.3.0-rc.4')
     expect(manifest.engines?.node).toBe('^24.22.3 || >=26.13.1')
   })
 

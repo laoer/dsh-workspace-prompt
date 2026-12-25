@@ -114,7 +114,7 @@ dsh plugin --profile web-prompt add ./timgong-dsh-workspace-prompt-<version>.tgz
 ## 要求
 
 - Node.js `^24.22.3` 或 `>=26.13.1`；
-- DeepSeek Harness `0.3.0-rc.5` 或兼容的 `0.3.x` 版本（`engines.dsh` 为 `^0.3.0-rc.5`，覆盖 `0.3.0` 正式版），以及提供 `ctx.settings` / `ctx.configForms` / `ctx.agent` 的 Web profile；会话首次确认还需要 `ctx.userQuestions`（Web profile 默认含 `@deepseek-ai/dsh-user-questions`，缺失时退回开关语义）；
+- DeepSeek Harness `0.3.0-rc.4` 或兼容的 `0.3.x` 版本（`engines.dsh` 为 `^0.3.0-rc.4`，覆盖 `0.3.0` 正式版），以及提供 `ctx.settings` / `ctx.configForms` / `ctx.agent` 的 Web profile；会话首次确认还需要 `ctx.userQuestions`（Web profile 默认含 `@deepseek-ai/dsh-user-questions`，缺失时退回开关语义）；
 - 本包只在 Web Client 端提供界面，不提供终端或桌面端入口。
 
 ## 工作原理
@@ -142,7 +142,7 @@ dsh plugin --profile web-prompt add ./timgong-dsh-workspace-prompt-<version>.tgz
 
 - 开关与提示词的改动都在下一步生效：中途打开开关，当前会话的下一次请求就会带上提示词；中途改文本，下一次请求追加新文本，历史里更早的值保持不变。
 - 模态框入口是斜杠命令，不是工作区「更多」弹出菜单（见上文）。
-- 本包要求 DeepSeek Harness `0.3.0-rc.5` 或兼容的 `0.3.x` 版本（`engines.dsh` 为 `^0.3.0-rc.5`；插件配置即 Cordis `Config`，浏览器侧通过 `ctx.configForms` 读写）。它是独立的第三方插件，不受 Harness `packages/*` 的测试/覆盖率门禁约束；集成效果必须在运行中的 Harness 中验证。
+- 本包要求 DeepSeek Harness `0.3.0-rc.4` 或兼容的 `0.3.x` 版本（`engines.dsh` 为 `^0.3.0-rc.4`；插件配置即 Cordis `Config`，浏览器侧通过 `ctx.configForms` 读写）。它是独立的第三方插件，不受 Harness `packages/*` 的测试/覆盖率门禁约束；集成效果必须在运行中的 Harness 中验证。
 - 提示词只在开关打开时占用该工作区的上下文预算；写得越长，留给对话的空间越少。
 - 开关按工作区记忆：在一个会话里打开，该工作区的其他会话（含之后新建的）也会带上提示词，直到再次关闭。
 - 每个会话只问**首次**：选过「不带」的会话不会再问、也不会再注入（想在会话中途改主意，把开关关掉再打开即可——新会话自然重新问）。选过「带上」的会话若后来改了提示词文本、或上下文被压缩掉，会**直接**用最新文本重新注入，不再询问。
