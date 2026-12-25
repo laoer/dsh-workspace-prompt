@@ -1,16 +1,16 @@
 {
-  "name": "@linbin-mk/dsh-workspace-prompt",
+  "name": "@timgong/dsh-workspace-prompt",
   "version": "0.20.0",
   "description": "Third-party DeepSeek Harness plugin: per-workspace custom prompt configured from a slash command and injected into the model context at session start.",
   "license": "MIT",
-  "author": "linbin-mk (https://github.com/linbin-mk)",
+  "author": "Tim Gong (Fork from https://github.com/linbin-mk)",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/linbin-mk/dsh-workspace-prompt.git"
+    "url": "git+https://github.com/laoer/dsh-workspace-prompt.git"
   },
-  "homepage": "https://github.com/linbin-mk/dsh-workspace-prompt#readme",
+  "homepage": "https://github.com/laoer/dsh-workspace-prompt#readme",
   "bugs": {
-    "url": "https://github.com/linbin-mk/dsh-workspace-prompt/issues"
+    "url": "https://github.com/laoer/dsh-workspace-prompt/issues"
   },
   "keywords": [
     "dsh",

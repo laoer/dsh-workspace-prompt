@@ -1,10 +1,11 @@
-# Publish @linbin-mk/dsh-workspace-prompt to npm from a GitHub Release.
+# Publish @timgong/dsh-workspace-prompt to npm from a GitHub Release.
+# This repository is a fork of linbin-mk/dsh-workspace-prompt, maintained by Tim Gong.
 #
 # Authentication uses npm trusted publishing (OIDC), so no NPM_TOKEN secret is
 # stored in this repository. The connection is configured once on npm:
 #
 #   Package → Settings → Trusted Publisher → GitHub Actions
-#     Organization or user : linbin-mk
+#     Organization or user : laoer
 #     Repository           : dsh-workspace-prompt
 #     Workflow filename    : publish.yml
 #     Environment          : (leave empty)
@@ -92,9 +93,9 @@ jobs:
         id: registry
         run: |
           version=$(node -p "require('./package.json').version")
-          if npm view "@linbin-mk/dsh-workspace-prompt@$version" version >/dev/null 2>&1; then
+          if npm view "@timgong/dsh-workspace-prompt@$version" version >/dev/null 2>&1; then
             echo "published=true" >> "$GITHUB_OUTPUT"
-            echo "@linbin-mk/dsh-workspace-prompt@$version is already on the registry — nothing to publish"
+            echo "@timgong/dsh-workspace-prompt@$version is already on the registry — nothing to publish"
           else
             echo "published=false" >> "$GITHUB_OUTPUT"
           fi

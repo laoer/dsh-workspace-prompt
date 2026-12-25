@@ -21,7 +21,7 @@ import { defineConfig } from 'tsdown'
  * shell's global classes.
  */
 
-const PLUGIN_ID = '@linbin-mk/dsh-workspace-prompt'
+const PLUGIN_ID = '@timgong/dsh-workspace-prompt'
 const PEER_EXTERNALS = [/^@deepseek-ai\//, 'react', 'react-dom', 'react/jsx-runtime']
 
 /** Virtual module id prefix/suffix for a compiled stylesheet. */

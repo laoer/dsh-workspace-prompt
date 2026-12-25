@@ -1,7 +1,7 @@
-[English](https://github.com/linbin-mk/dsh-workspace-prompt/blob/main/README.en.md) | 简体中文
+[English](https://github.com/laoer/dsh-workspace-prompt/blob/main/README.en.md) | 简体中文
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/linbin-mk/dsh-workspace-prompt/main/assets/icon.png" width="112" alt="dsh-workspace-prompt 图标：一个蓝色文件夹，里面是白色的终端提示符 >_">
+  <img src="https://raw.githubusercontent.com/laoer/dsh-workspace-prompt/main/assets/icon.png" width="112" alt="dsh-workspace-prompt 图标：一个蓝色文件夹，里面是白色的终端提示符 >_">
 </p>
 
 <h1 align="center">dsh-workspace-prompt</h1>
@@ -9,11 +9,13 @@
 <p align="center">给每个工作区一段专属提示词。<br>
 写一次、打开开关，这个工作区的每个新会话都会带上它；每个会话第一次带上之前，只问你一次。</p>
 
+> **Fork 说明**：本仓库 fork 自 [linbin-mk/dsh-workspace-prompt](https://github.com/linbin-mk/dsh-workspace-prompt)，由 Tim Gong 维护。原项目作者为 linbin-mk，原项目与本 fork 均采用 MIT 许可证。
+
 <p align="center">
-  <a href="https://www.npmjs.com/package/@linbin-mk/dsh-workspace-prompt"><img src="https://img.shields.io/npm/v/@linbin-mk/dsh-workspace-prompt" alt="npm 版本"></a>
-  <a href="https://github.com/linbin-mk/dsh-workspace-prompt/actions/workflows/publish.yml"><img src="https://github.com/linbin-mk/dsh-workspace-prompt/actions/workflows/publish.yml/badge.svg" alt="发布流水线"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/npm/l/@linbin-mk/dsh-workspace-prompt" alt="许可证"></a>
-  <a href="package.json"><img src="https://img.shields.io/node/v/@linbin-mk/dsh-workspace-prompt" alt="Node"></a>
+  <a href="https://www.npmjs.com/package/@timgong/dsh-workspace-prompt"><img src="https://img.shields.io/npm/v/@timgong/dsh-workspace-prompt" alt="npm 版本"></a>
+  <a href="https://github.com/laoer/dsh-workspace-prompt/actions/workflows/publish.yml"><img src="https://github.com/laoer/dsh-workspace-prompt/actions/workflows/publish.yml/badge.svg" alt="发布流水线"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/npm/l/@timgong/dsh-workspace-prompt" alt="许可证"></a>
+  <a href="package.json"><img src="https://img.shields.io/node/v/@timgong/dsh-workspace-prompt" alt="Node"></a>
   <img src="https://img.shields.io/badge/platform-Web%20client-lightgrey" alt="平台">
 </p>
 
@@ -35,11 +37,11 @@
 
 ### ① 用斜杠命令配置
 
-<img src="https://raw.githubusercontent.com/linbin-mk/dsh-workspace-prompt/main/assets/screenshots/slash-command.png" width="780" alt="在输入框输入 /workspace-prompt，命令菜单出现「配置当前工作区的特定提示词」">
+<img src="https://raw.githubusercontent.com/laoer/dsh-workspace-prompt/main/assets/screenshots/slash-command.png" width="780" alt="在输入框输入 /workspace-prompt，命令菜单出现「配置当前工作区的特定提示词」">
 
 在任意会话里输入 `/workspace-prompt`，选择 **配置工作区提示词**。命令只在当前会话绑定了 `cwd` 时出现。
 
-<img src="https://raw.githubusercontent.com/linbin-mk/dsh-workspace-prompt/main/assets/screenshots/configure-modal.png" width="360" alt="配置工作区提示词弹窗：显示工作区目录、提示词文本框、清除与保存按钮">
+<img src="https://raw.githubusercontent.com/laoer/dsh-workspace-prompt/main/assets/screenshots/configure-modal.png" width="360" alt="配置工作区提示词弹窗：显示工作区目录、提示词文本框、清除与保存按钮">
 
 弹窗会回显已存的值；**保存** 写入该工作区，**清除** 连同开关状态一起删除。
 
@@ -49,7 +51,7 @@
 
 ### ③ 每个会话首次发送时确认一次
 
-<img src="https://raw.githubusercontent.com/linbin-mk/dsh-workspace-prompt/main/assets/screenshots/confirm-card.png" width="780" alt="会话首次发送时出现的确认卡：本次会话是否带上该工作区的工作区提示词？「带上」下面直接显示配置的提示词，另一项是「不带」">
+<img src="https://raw.githubusercontent.com/laoer/dsh-workspace-prompt/main/assets/screenshots/confirm-card.png" width="780" alt="会话首次发送时出现的确认卡：本次会话是否带上该工作区的工作区提示词？「带上」下面直接显示配置的提示词，另一项是「不带」">
 
 开关打开后，某个会话第一次真正需要注入时会出现这张卡：
 
@@ -62,7 +64,7 @@
 
 ### ④ 设置页集中管理
 
-<img src="https://raw.githubusercontent.com/linbin-mk/dsh-workspace-prompt/main/assets/screenshots/settings-overview.png" width="700" alt="设置 → 工作区提示词：已配置工作区按名称排在前面（提示词预览与开关），「未配置的工作区」分割行下面是未配置的只读行">
+<img src="https://raw.githubusercontent.com/laoer/dsh-workspace-prompt/main/assets/screenshots/settings-overview.png" width="700" alt="设置 → 工作区提示词：已配置工作区按名称排在前面（提示词预览与开关），「未配置的工作区」分割行下面是未配置的只读行">
 
 **设置 → 工作区提示词** 用一张工作区列表集中管理：已配置的按名称排在前面（提示词预览、开关、展开箭头），中间用「未配置的工作区」分割行隔开，未配置的只读展示；点行就地展开编辑器，保存 / 清除都在编辑器内完成，右上角仍是原来的 **添加工作区** 菜单。
 
@@ -74,7 +76,7 @@
 
 ```sh
 dsh --profile web-prompt --from-default-profile web --dump-config
-dsh plugin --profile web-prompt add @linbin-mk/dsh-workspace-prompt
+dsh plugin --profile web-prompt add @timgong/dsh-workspace-prompt
 dsh --profile web-prompt
 ```
 
@@ -84,7 +86,7 @@ dsh --profile web-prompt
 pnpm install
 pnpm build          # tsc 产出 lib/types/*.d.ts；tsdown 产出 lib/index.js + lib/client.js
 pnpm pack
-dsh plugin --profile web-prompt add ./linbin-mk-dsh-workspace-prompt-<version>.tgz
+dsh plugin --profile web-prompt add ./timgong-dsh-workspace-prompt-<version>.tgz
 ```
 
 包声明了 `dsh.client` 入口，插件进入组合树后 web shell 会自动加载 `lib/client.js`；node 端 `lib/index.js` 负责声明可实时编辑的 `Config` 并在 `agent/pre-step` 注入提示词。
@@ -167,6 +169,6 @@ pnpm test           # vitest run
 
 ## 许可证
 
-[MIT](LICENSE) © 2026 linbin-mk
+[MIT](LICENSE) © 2026 linbin-mk；本 fork 由 Tim Gong 维护。
 
 本包为独立第三方插件，与 DeepSeek 无隶属关系。它不包含任何第三方素材，因此没有 `NOTICE` 文件；构建期与运行期依赖的第三方包各自遵循其自身许可证（运行时依赖以 peer dependency 形式提供，不随本包分发）。

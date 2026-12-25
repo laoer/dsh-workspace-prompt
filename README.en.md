@@ -1,7 +1,7 @@
-English | [简体中文](https://github.com/linbin-mk/dsh-workspace-prompt/blob/main/README.md)
+English | [简体中文](https://github.com/laoer/dsh-workspace-prompt/blob/main/README.md)
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/linbin-mk/dsh-workspace-prompt/main/assets/icon.png" width="112" alt="dsh-workspace-prompt icon: a blue folder holding a white terminal prompt, >_">
+  <img src="https://raw.githubusercontent.com/laoer/dsh-workspace-prompt/main/assets/icon.png" width="112" alt="dsh-workspace-prompt icon: a blue folder holding a white terminal prompt, >_">
 </p>
 
 <h1 align="center">dsh-workspace-prompt</h1>
@@ -9,11 +9,13 @@ English | [简体中文](https://github.com/linbin-mk/dsh-workspace-prompt/blob/
 <p align="center">A dedicated prompt for every workspace.<br>
 Write it once, turn the switch on, and every new session in that workspace carries it — after being asked once per session.</p>
 
+> **Fork notice**: This repository is a fork of [linbin-mk/dsh-workspace-prompt](https://github.com/linbin-mk/dsh-workspace-prompt), maintained by Tim Gong. The original project is by linbin-mk; the original project and this fork are licensed under MIT.
+
 <p align="center">
-  <a href="https://www.npmjs.com/package/@linbin-mk/dsh-workspace-prompt"><img src="https://img.shields.io/npm/v/@linbin-mk/dsh-workspace-prompt" alt="npm version"></a>
-  <a href="https://github.com/linbin-mk/dsh-workspace-prompt/actions/workflows/publish.yml"><img src="https://github.com/linbin-mk/dsh-workspace-prompt/actions/workflows/publish.yml/badge.svg" alt="publish workflow"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/npm/l/@linbin-mk/dsh-workspace-prompt" alt="license"></a>
-  <a href="package.json"><img src="https://img.shields.io/node/v/@linbin-mk/dsh-workspace-prompt" alt="Node"></a>
+  <a href="https://www.npmjs.com/package/@timgong/dsh-workspace-prompt"><img src="https://img.shields.io/npm/v/@timgong/dsh-workspace-prompt" alt="npm version"></a>
+  <a href="https://github.com/laoer/dsh-workspace-prompt/actions/workflows/publish.yml"><img src="https://github.com/laoer/dsh-workspace-prompt/actions/workflows/publish.yml/badge.svg" alt="publish workflow"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/npm/l/@timgong/dsh-workspace-prompt" alt="license"></a>
+  <a href="package.json"><img src="https://img.shields.io/node/v/@timgong/dsh-workspace-prompt" alt="Node"></a>
   <img src="https://img.shields.io/badge/platform-Web%20client-lightgrey" alt="platform">
 </p>
 
@@ -35,11 +37,11 @@ One Harness session list often spans several repositories: the frontend wants pn
 
 ### 1. Configure it with a slash command
 
-<img src="https://raw.githubusercontent.com/linbin-mk/dsh-workspace-prompt/main/assets/screenshots/slash-command.png" width="780" alt="Typing /workspace-prompt in the composer shows the command entry 'configure a prompt for the current workspace'">
+<img src="https://raw.githubusercontent.com/laoer/dsh-workspace-prompt/main/assets/screenshots/slash-command.png" width="780" alt="Typing /workspace-prompt in the composer shows the command entry 'configure a prompt for the current workspace'">
 
 Type `/workspace-prompt` in any session and pick **配置工作区提示词**. The command is only offered when the session has a `cwd`.
 
-<img src="https://raw.githubusercontent.com/linbin-mk/dsh-workspace-prompt/main/assets/screenshots/configure-modal.png" width="360" alt="Workspace prompt modal: workspace directory, prompt textarea, Clear and Save buttons">
+<img src="https://raw.githubusercontent.com/laoer/dsh-workspace-prompt/main/assets/screenshots/configure-modal.png" width="360" alt="Workspace prompt modal: workspace directory, prompt textarea, Clear and Save buttons">
 
 The modal echoes the stored value; **Save** writes it, **Clear** removes the prompt together with the switch state.
 
@@ -49,7 +51,7 @@ Once a prompt is saved, the composer tool row shows **工作区提示词-关** (
 
 ### 3. Confirm once per session
 
-<img src="https://raw.githubusercontent.com/linbin-mk/dsh-workspace-prompt/main/assets/screenshots/confirm-card.en.png" width="780" alt="Confirmation card on the first send of a session: include this workspace’s prompt in this session? The Include option shows the configured prompt; the other option is Skip">
+<img src="https://raw.githubusercontent.com/laoer/dsh-workspace-prompt/main/assets/screenshots/confirm-card.en.png" width="780" alt="Confirmation card on the first send of a session: include this workspace’s prompt in this session? The Include option shows the configured prompt; the other option is Skip">
 
 With the switch on, the first time a session actually needs injection it shows this card:
 
@@ -62,7 +64,7 @@ The card rides the official `ctx.userQuestions` channel (the same one approvals 
 
 ### 4. Manage everything from Settings
 
-<img src="https://raw.githubusercontent.com/linbin-mk/dsh-workspace-prompt/main/assets/screenshots/settings-overview.png" width="700" alt="Settings → Workspace prompts: configured workspaces first with prompt previews and switches, then a Workspaces without a prompt divider and read-only rows">
+<img src="https://raw.githubusercontent.com/laoer/dsh-workspace-prompt/main/assets/screenshots/settings-overview.png" width="700" alt="Settings → Workspace prompts: configured workspaces first with prompt previews and switches, then a Workspaces without a prompt divider and read-only rows">
 
 **Settings → 工作区提示词** keeps everything in one workspace list: configured workspaces come first, sorted by title, with a prompt preview and arm switch; a **Workspaces without a prompt** divider separates the read-only remainder. Clicking a row opens its editor in place, with Save and Clear inside it; the **Add workspace** menu in the card header keeps the original add flow.
 
@@ -74,7 +76,7 @@ Install the published package into a custom Web profile. The artifact contains n
 
 ```sh
 dsh --profile web-prompt --from-default-profile web --dump-config
-dsh plugin --profile web-prompt add @linbin-mk/dsh-workspace-prompt
+dsh plugin --profile web-prompt add @timgong/dsh-workspace-prompt
 dsh --profile web-prompt
 ```
 
@@ -84,7 +86,7 @@ Or install a locally built tarball:
 pnpm install
 pnpm build          # tsc emits lib/types/*.d.ts; tsdown emits lib/index.js + lib/client.js
 pnpm pack
-dsh plugin --profile web-prompt add ./linbin-mk-dsh-workspace-prompt-<version>.tgz
+dsh plugin --profile web-prompt add ./timgong-dsh-workspace-prompt-<version>.tgz
 ```
 
 Because the package declares a `dsh.client` entry, the web shell loads `lib/client.js` automatically once the plugin is part of the composed tree; the node half (`lib/index.js`) declares the live-editable `Config` and injects the prompt at `agent/pre-step`.
@@ -167,6 +169,6 @@ pnpm test           # vitest run
 
 ## License
 
-[MIT](LICENSE) © 2026 linbin-mk
+[MIT](LICENSE) © 2026 linbin-mk; this fork is maintained by Tim Gong.
 
 This is an independent third-party plugin and is not affiliated with DeepSeek. It contains no third-party assets and therefore ships no `NOTICE` file; its build-time and runtime dependencies keep their own licenses (runtime dependencies are peer dependencies and are not redistributed with this package).
