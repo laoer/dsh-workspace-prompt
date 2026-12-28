@@ -11,7 +11,13 @@
  */
 
 import type { ConfigForm, ConfigFormSnapshot } from '@deepseek-ai/dsh-client-ui-settings/client'
+import type { SettingsPathOpView } from '@deepseek-ai/dsh-settings/types'
 import { ENABLED_FIELD, PROMPTS_FIELD, type WorkspacePromptSettings } from '../prompt-settings.ts'
+
+/** Whether an untrusted config section is a plain string-keyed map. */
+function isPlainMap(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
 
 /** The settings overview's read of the shared config form. */
 export interface WorkspacePromptsView {
@@ -22,9 +28,9 @@ export interface WorkspacePromptsView {
   status: ConfigFormSnapshot<WorkspacePromptSettings>['status']
   /** Whether the Host document accepts writes. */
   writable: boolean
-  /** Configured prompt text by absolute workspace directory. */
+  /** Configured prompt text by Workspace id (or legacy absolute directory). */
   prompts: Record<string, string>
-  /** Arm switch by absolute workspace directory; absent means off. */
+  /** Arm switch by Workspace id (or legacy absolute directory); absent means off. */
   enabled: Record<string, boolean>
   /**
    * Whether the Host's resolved section carries the arm field at all. A Host
@@ -54,28 +60,71 @@ export function promptsView(snapshot: ConfigFormSnapshot<WorkspacePromptSettings
 }
 
 /**
- * Read the stored prompt for one workspace directory.
+ * Read the first stored prompt among ordered candidate keys.
+ *
+ * Presence, not truthiness, decides: an explicitly empty entry under the first
+ * present key wins instead of falling through to a legacy key.
  * @param form - shared config form for this plugin's entry.
- * @param cwd - absolute workspace directory.
+ * @param keys - candidate config keys in lookup order; undefined entries are skipped.
  * @returns the stored prompt, or an empty string when none is configured.
  */
-export function promptFor(form: ConfigForm<WorkspacePromptSettings>, cwd: string): string {
-  return form.getSnapshot().value?.prompts[cwd] ?? ''
+export function promptForKeys(
+  form: ConfigForm<WorkspacePromptSettings>,
+  keys: readonly (string | undefined)[],
+): string {
+  const prompts = form.getSnapshot().value?.prompts
+  if (!isPlainMap(prompts)) return ''
+  for (const key of keys) {
+    if (key === undefined || !Object.hasOwn(prompts, key)) continue
+    const text = prompts[key]
+    return typeof text === 'string' ? text : ''
+  }
+  return ''
 }
 
 /**
- * Store (or replace) one workspace prompt.
+ * Read the stored prompt for one config key.
  * @param form - shared config form for this plugin's entry.
- * @param cwd - absolute workspace directory.
+ * @param key - Workspace id, or a legacy absolute directory.
+ * @returns the stored prompt, or an empty string when none is configured.
+ */
+export function promptFor(form: ConfigForm<WorkspacePromptSettings>, key: string): string {
+  return promptForKeys(form, [key])
+}
+
+/**
+ * Store (or replace) one Workspace prompt in the same write that drops a
+ * legacy directory entry, when the caller supplies one.
+ * @param form - shared config form for this plugin's entry.
+ * @param key - Workspace id, or a legacy absolute directory for an orphan row.
  * @param text - prompt text to persist.
+ * @param legacyKey - legacy directory key to clear in the same write.
  * @returns whether the Host accepted the write (false for a refusal or a skipped write).
  */
 export function setPrompt(
   form: ConfigForm<WorkspacePromptSettings>,
-  cwd: string,
+  key: string,
   text: string,
+  legacyKey?: string,
 ): Promise<boolean> {
-  return form.mutate([{ op: 'set', path: [PROMPTS_FIELD, cwd], value: text }])
+  const value = form.getSnapshot().value
+  const prompts = value?.prompts
+  const enabled = value?.enabled
+  const ops: SettingsPathOpView[] = [{ op: 'set', path: [PROMPTS_FIELD, key], value: text }]
+  if (legacyKey !== undefined && legacyKey !== key) {
+    if (isPlainMap(enabled) && Object.hasOwn(enabled, legacyKey)) {
+      if (!Object.hasOwn(enabled, key) && typeof enabled[legacyKey] === 'boolean') {
+        ops.push({ op: 'set', path: [ENABLED_FIELD, key], value: enabled[legacyKey] })
+      }
+    }
+    if (isPlainMap(prompts) && Object.hasOwn(prompts, legacyKey)) {
+      ops.push({ op: 'unset', path: [PROMPTS_FIELD, legacyKey] })
+    }
+    if (isPlainMap(enabled) && Object.hasOwn(enabled, legacyKey)) {
+      ops.push({ op: 'unset', path: [ENABLED_FIELD, legacyKey] })
+    }
+  }
+  return form.mutate(ops)
 }
 
 /**
@@ -84,30 +133,56 @@ export function setPrompt(
  * The workspace's arm switch goes with it: a switch left behind would arm the
  * workspace again the moment a new prompt is saved to it.
  * @param form - shared config form for this plugin's entry.
- * @param cwd - absolute workspace directory.
+ * @param key - Workspace id, or a legacy absolute directory for an orphan row.
+ * @param legacyKey - legacy directory key to clear with its arm switch.
  * @returns whether the Host accepted the clear (false for a refusal or a skipped write).
  */
 export function unsetPrompt(
   form: ConfigForm<WorkspacePromptSettings>,
-  cwd: string,
+  key: string,
+  legacyKey?: string,
 ): Promise<boolean> {
-  return form.mutate([
-    { op: 'unset', path: [PROMPTS_FIELD, cwd] },
-    { op: 'unset', path: [ENABLED_FIELD, cwd] },
-  ])
+  const ops: SettingsPathOpView[] = [
+    { op: 'unset', path: [PROMPTS_FIELD, key] },
+    { op: 'unset', path: [ENABLED_FIELD, key] },
+  ]
+  if (legacyKey !== undefined && legacyKey !== key) {
+    ops.push(
+      { op: 'unset', path: [PROMPTS_FIELD, legacyKey] },
+      { op: 'unset', path: [ENABLED_FIELD, legacyKey] },
+    )
+  }
+  return form.mutate(ops)
 }
 
 /**
- * Arm or disarm one workspace's prompt for the sessions started in it.
+ * Arm or disarm one Workspace's prompt for the sessions in it.
  * @param form - shared config form for this plugin's entry.
- * @param cwd - absolute workspace directory.
+ * @param key - Workspace id, or a legacy absolute directory for an orphan row.
  * @param enabled - whether that workspace's prompt should be injected.
+ * @param legacyKey - legacy directory key to clear its arm switch in the same write.
  * @returns whether the Host accepted the write (false for a refusal or a skipped write).
  */
 export function setEnabled(
   form: ConfigForm<WorkspacePromptSettings>,
-  cwd: string,
+  key: string,
   enabled: boolean,
+  legacyKey?: string,
 ): Promise<boolean> {
-  return form.mutate([{ op: 'set', path: [ENABLED_FIELD, cwd], value: enabled }])
+  const value = form.getSnapshot().value
+  const prompts = value?.prompts
+  const enabledMap = value?.enabled
+  const ops: SettingsPathOpView[] = [{ op: 'set', path: [ENABLED_FIELD, key], value: enabled }]
+  if (legacyKey !== undefined && legacyKey !== key) {
+    if (isPlainMap(prompts) && Object.hasOwn(prompts, legacyKey)) {
+      if (!Object.hasOwn(prompts, key) && typeof prompts[legacyKey] === 'string') {
+        ops.push({ op: 'set', path: [PROMPTS_FIELD, key], value: prompts[legacyKey] })
+      }
+      ops.push({ op: 'unset', path: [PROMPTS_FIELD, legacyKey] })
+    }
+    if (isPlainMap(enabledMap) && Object.hasOwn(enabledMap, legacyKey)) {
+      ops.push({ op: 'unset', path: [ENABLED_FIELD, legacyKey] })
+    }
+  }
+  return form.mutate(ops)
 }

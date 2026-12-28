@@ -9,7 +9,7 @@
  */
 import type { ContextFormed, UserMessage } from '@deepseek-ai/dsh-llm';
 import type { SessionEvent } from '@deepseek-ai/dsh-session';
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
     interface MessageSourceMap {
         /**
          * Standing per-workspace guidance the user configured. The kind is this
@@ -45,6 +45,18 @@ export declare function buildMessage(text: string): UserMessage;
  */
 export declare function promptFor(prompts: unknown, cwd: string): string | undefined;
 /**
+ * Read the first configured prompt among ordered candidate keys.
+ *
+ * The first key that is present in the map wins, in pre-step order: the
+ * Session's Workspace id first (DSH 0.4), then the legacy absolute directory
+ * key (DSH 0.3 configs). Presence is checked before reading, so an explicitly
+ * empty Workspace entry does not fall through to an older directory entry.
+ * @param prompts - the live `prompts` Config field value.
+ * @param keys - candidate keys in lookup order; undefined entries are skipped.
+ * @returns the configured prompt, or undefined when no candidate stands.
+ */
+export declare function promptForAny(prompts: unknown, keys: readonly (string | undefined)[]): string | undefined;
+/**
  * Whether one workspace's prompt is armed for injection.
  *
  * The switch defaults to off: a configured prompt enters the model context
@@ -56,6 +68,17 @@ export declare function promptFor(prompts: unknown, cwd: string): string | undef
  * @returns true only for an explicit `true` entry of that directory.
  */
 export declare function enabledFor(enabled: unknown, cwd: string): boolean;
+/**
+ * Whether the first present candidate key is armed.
+ *
+ * The first candidate key present in the map decides, so a Workspace id entry
+ * set to `false` disarms that Workspace even if an older directory key still
+ * carries `true`. Every key absent yields false.
+ * @param enabled - the live `enabled` Config field value.
+ * @param keys - candidate keys in lookup order; undefined entries are skipped.
+ * @returns true only when the first present candidate is explicitly `true`.
+ */
+export declare function enabledForAny(enabled: unknown, keys: readonly (string | undefined)[]): boolean;
 /** Minimal session surface the injection logic reads to detect prior injections. */
 export interface SurfaceLike {
     /** Surface event sequences in model-visible order. */

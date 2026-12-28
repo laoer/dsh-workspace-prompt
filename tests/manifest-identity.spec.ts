@@ -35,8 +35,8 @@ describe('published identity', () => {
     expect(id).toBe(manifest.name)
   })
 
-  it('declares support for the DSH 0.3 line and its Node floor', () => {
-    expect(manifest.engines?.dsh).toBe('^0.3.0-rc.4')
+  it('declares support for the DSH 0.4 line and its Node floor', () => {
+    expect(manifest.engines?.dsh).toBe('^0.4.0-rc.1')
     expect(manifest.engines?.node).toBe('^24.22.3 || >=26.13.1')
   })
 
@@ -44,6 +44,8 @@ describe('published identity', () => {
     expect(manifest.dsh?.client?.inject).toEqual(expect.arrayContaining([
       '@deepseek-ai/dsh-client-ui-primitives',
       '@deepseek-ai/dsh-client-ui-slots',
+      '@deepseek-ai/dsh-client-commands',
+      '@deepseek-ai/dsh-api-workspace-controller',
     ]))
   })
 

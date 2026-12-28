@@ -26,6 +26,7 @@ function fakeAgent(): unknown {
       replace: () => {},
     },
     session: {
+      id: 's1',
       header: { cwd: '/ws' },
       surface: { nodes: [], events: [] },
       snapshotEvents: () => [],

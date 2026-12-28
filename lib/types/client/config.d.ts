@@ -20,9 +20,9 @@ export interface WorkspacePromptsView {
     status: ConfigFormSnapshot<WorkspacePromptSettings>['status'];
     /** Whether the Host document accepts writes. */
     writable: boolean;
-    /** Configured prompt text by absolute workspace directory. */
+    /** Configured prompt text by Workspace id (or legacy absolute directory). */
     prompts: Record<string, string>;
-    /** Arm switch by absolute workspace directory; absent means off. */
+    /** Arm switch by Workspace id (or legacy absolute directory); absent means off. */
     enabled: Record<string, boolean>;
     /**
      * Whether the Host's resolved section carries the arm field at all. A Host
@@ -39,35 +39,49 @@ export interface WorkspacePromptsView {
  */
 export declare function promptsView(snapshot: ConfigFormSnapshot<WorkspacePromptSettings>): WorkspacePromptsView;
 /**
- * Read the stored prompt for one workspace directory.
+ * Read the first stored prompt among ordered candidate keys.
+ *
+ * Presence, not truthiness, decides: an explicitly empty entry under the first
+ * present key wins instead of falling through to a legacy key.
  * @param form - shared config form for this plugin's entry.
- * @param cwd - absolute workspace directory.
+ * @param keys - candidate config keys in lookup order; undefined entries are skipped.
  * @returns the stored prompt, or an empty string when none is configured.
  */
-export declare function promptFor(form: ConfigForm<WorkspacePromptSettings>, cwd: string): string;
+export declare function promptForKeys(form: ConfigForm<WorkspacePromptSettings>, keys: readonly (string | undefined)[]): string;
 /**
- * Store (or replace) one workspace prompt.
+ * Read the stored prompt for one config key.
  * @param form - shared config form for this plugin's entry.
- * @param cwd - absolute workspace directory.
+ * @param key - Workspace id, or a legacy absolute directory.
+ * @returns the stored prompt, or an empty string when none is configured.
+ */
+export declare function promptFor(form: ConfigForm<WorkspacePromptSettings>, key: string): string;
+/**
+ * Store (or replace) one Workspace prompt in the same write that drops a
+ * legacy directory entry, when the caller supplies one.
+ * @param form - shared config form for this plugin's entry.
+ * @param key - Workspace id, or a legacy absolute directory for an orphan row.
  * @param text - prompt text to persist.
+ * @param legacyKey - legacy directory key to clear in the same write.
  * @returns whether the Host accepted the write (false for a refusal or a skipped write).
  */
-export declare function setPrompt(form: ConfigForm<WorkspacePromptSettings>, cwd: string, text: string): Promise<boolean>;
+export declare function setPrompt(form: ConfigForm<WorkspacePromptSettings>, key: string, text: string, legacyKey?: string): Promise<boolean>;
 /**
  * Remove one workspace prompt.
  *
  * The workspace's arm switch goes with it: a switch left behind would arm the
  * workspace again the moment a new prompt is saved to it.
  * @param form - shared config form for this plugin's entry.
- * @param cwd - absolute workspace directory.
+ * @param key - Workspace id, or a legacy absolute directory for an orphan row.
+ * @param legacyKey - legacy directory key to clear with its arm switch.
  * @returns whether the Host accepted the clear (false for a refusal or a skipped write).
  */
-export declare function unsetPrompt(form: ConfigForm<WorkspacePromptSettings>, cwd: string): Promise<boolean>;
+export declare function unsetPrompt(form: ConfigForm<WorkspacePromptSettings>, key: string, legacyKey?: string): Promise<boolean>;
 /**
- * Arm or disarm one workspace's prompt for the sessions started in it.
+ * Arm or disarm one Workspace's prompt for the sessions in it.
  * @param form - shared config form for this plugin's entry.
- * @param cwd - absolute workspace directory.
+ * @param key - Workspace id, or a legacy absolute directory for an orphan row.
  * @param enabled - whether that workspace's prompt should be injected.
+ * @param legacyKey - legacy directory key to clear its arm switch in the same write.
  * @returns whether the Host accepted the write (false for a refusal or a skipped write).
  */
-export declare function setEnabled(form: ConfigForm<WorkspacePromptSettings>, cwd: string, enabled: boolean): Promise<boolean>;
+export declare function setEnabled(form: ConfigForm<WorkspacePromptSettings>, key: string, enabled: boolean, legacyKey?: string): Promise<boolean>;

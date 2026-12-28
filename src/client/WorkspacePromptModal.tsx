@@ -28,15 +28,16 @@ export function WorkspacePromptModal(): JSX.Element | null {
     setError(null)
   }, [state.open, state.value])
 
-  if (!state.open || state.cwd === undefined) return null
-  const cwd = state.cwd
+  if (!state.open || state.key === undefined) return null
+  const key = state.key
+  const path = state.path ?? key
   const disabled = busy || !state.writable
 
   const onSave = async (): Promise<void> => {
     setBusy(true)
     setError(null)
     try {
-      await workspacePromptModal.handlers?.save(cwd, draft)
+      await workspacePromptModal.handlers?.save(key, draft, state.legacyPath)
       workspacePromptModal.close()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause))
@@ -49,7 +50,7 @@ export function WorkspacePromptModal(): JSX.Element | null {
     setBusy(true)
     setError(null)
     try {
-      await workspacePromptModal.handlers?.clear(cwd)
+      await workspacePromptModal.handlers?.clear(key, state.legacyPath)
       workspacePromptModal.close()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause))
@@ -82,7 +83,7 @@ export function WorkspacePromptModal(): JSX.Element | null {
         fontFamily: 'var(--dsw-alias-font-mono, monospace)',
         wordBreak: 'break-all',
       }}>
-        {zh['modal.cwd'].replace('{cwd}', cwd)}
+        {zh['modal.cwd'].replace('{cwd}', path)}
       </div>
       <textarea
         value={draft}

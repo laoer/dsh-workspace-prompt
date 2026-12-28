@@ -18,10 +18,14 @@ export declare const PROMPTS_FIELD = "prompts";
  * never changes what the next session receives by itself.
  */
 export declare const ENABLED_FIELD = "enabled";
-/** Persisted prompts and their arm switch, keyed by absolute workspace directory. */
+/**
+ * Persisted prompts and their arm switch, keyed by Workspace id. Entries saved
+ * by older versions under the absolute workspace directory remain valid as a
+ * fallback when the Workspace id has no entry yet.
+ */
 export interface WorkspacePromptSettings {
-    /** Absolute workspace directory -> configured prompt text. */
+    /** Workspace id (or legacy absolute directory) -> configured prompt text. */
     [PROMPTS_FIELD]: Record<string, string>;
-    /** Absolute workspace directory -> whether that workspace's prompt is armed. */
+    /** Workspace id (or legacy absolute directory) -> whether that prompt is armed. */
     [ENABLED_FIELD]: Record<string, boolean>;
 }

@@ -26,9 +26,11 @@
  * `agent-instructions` reconciliation only manages its own
  * `kind: 'agent-instructions'` messages, so it never disturbs this one.
  *
- * Keying: prompts are keyed by the session's absolute working directory
- * (`SessionHeader.cwd`), the stable identity of the workspace the session runs
- * in. The client resolves the same `cwd` for the current session.
+ * Keying: prompts are keyed by the Workspace id that owns the session (DSH
+ * 0.4 workspace identity). The client resolves the same id from the session's
+ * Workspace membership. Entries saved by older versions under the absolute
+ * working directory (`SessionHeader.cwd`) remain readable as a fallback, with
+ * the Workspace id taking precedence when both exist.
  */
 
 import type { Context, Volatile } from '@deepseek-ai/cordis'
@@ -40,10 +42,13 @@ import type { UserMessage } from '@deepseek-ai/dsh-llm'
 import type { Session } from '@deepseek-ai/dsh-session'
 // Type-only: the `userQuestions` Context merge for the optional question seam.
 import type {} from '@deepseek-ai/dsh-user-questions'
+// Type-only: the `workspaceRegistry` Context merge for Workspace identity.
+import type {} from '@deepseek-ai/dsh-workspace'
 import { confirmRequest, readInclude, SessionDecisions } from './confirm.ts'
-import { buildMessage, enabledFor, promptFor, sameContent, surfaceSupplies, syncInbox, type InboxLike, type SurfaceLike } from './inject.ts'
+import { buildMessage, enabledForAny, promptForAny, sameContent, surfaceSupplies, syncInbox, type InboxLike, type SurfaceLike } from './inject.ts'
 import { languagePreference, resolveLanguage, systemLanguageTags, type UiLanguage } from './language.ts'
 import { ENABLED_FIELD, PROMPTS_FIELD } from './prompt-settings.ts'
+import { workspaceKeysFor } from './workspace-key.ts'
 
 export const name = 'workspace-prompt'
 
@@ -180,12 +185,13 @@ export function apply(ctx: Context, config: Config): void {
   ): Promise<PreStepDecision> => {
     const decision = await next()
     const cwd = agent.session.header.cwd
+    const keys = workspaceKeysFor(ctx.get('workspaceRegistry'), agent.session.id, cwd)
     // The switch gates the prompt: an entry in `prompts` alone injects nothing.
     // A session that answered "skip" never sees the prompt, however the switch
     // moves afterwards.
     const decided = decisions.recall(agent.id)
-    const prompt = decided !== false && cwd !== undefined && enabledFor(config.enabled.get(), cwd)
-      ? promptFor(config.prompts.get(), cwd)
+    const prompt = decided !== false && enabledForAny(config.enabled.get(), keys)
+      ? promptForAny(config.prompts.get(), keys)
       : undefined
     let desired = prompt !== undefined && prompt.length > 0 ? buildMessage(prompt) : undefined
 

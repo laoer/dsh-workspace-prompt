@@ -14,7 +14,7 @@ function observableWith(read: () => WorkspacePromptsView): WorkspacePromptsObser
 }
 
 describe('WorkspacePromptsObservable', () => {
-  it('loads entries, drops empty prompts, and orders by workspace directory', async () => {
+  it('loads entries, drops empty prompts, and orders by config key', async () => {
     const store = observableWith(() => view({ prompts: { '/b': 'two', '/a': 'one', '/c': '' } }))
     await store.refresh()
     expect(store.getSnapshot()).toEqual({
@@ -22,8 +22,8 @@ describe('WorkspacePromptsObservable', () => {
       writable: true,
       switchSupported: true,
       entries: [
-        { cwd: '/a', text: 'one', enabled: false },
-        { cwd: '/b', text: 'two', enabled: false },
+        { key: '/a', text: 'one', enabled: false },
+        { key: '/b', text: 'two', enabled: false },
       ],
     })
   })
@@ -35,8 +35,8 @@ describe('WorkspacePromptsObservable', () => {
     }))
     await store.refresh()
     expect(store.getSnapshot().entries).toEqual([
-      { cwd: '/a', text: 'one', enabled: false },
-      { cwd: '/b', text: 'two', enabled: true },
+      { key: '/a', text: 'one', enabled: false },
+      { key: '/b', text: 'two', enabled: true },
     ])
   })
 
@@ -59,7 +59,7 @@ describe('WorkspacePromptsObservable', () => {
       status: 'ready',
       writable: true,
       switchSupported: true,
-      entries: [{ cwd: '/a', text: 'one', enabled: false }],
+      entries: [{ key: '/a', text: 'one', enabled: false }],
     })
   })
 
@@ -97,9 +97,24 @@ describe('WorkspacePromptObservable', () => {
     modal.open('/ws', 'stored text')
     expect(modal.getSnapshot()).toEqual({
       open: true,
-      cwd: '/ws',
+      key: '/ws',
+      path: '/ws',
+      legacyPath: undefined,
       value: 'stored text',
       writable: true,
+    })
+  })
+
+  it('keeps the display path and legacy directory key beside a Workspace id', () => {
+    const modal = new WorkspacePromptObservable()
+    modal.open('w-1', 'stored text', '/ws', '/ws')
+    expect(modal.getSnapshot()).toEqual({
+      open: true,
+      key: 'w-1',
+      path: '/ws',
+      legacyPath: '/ws',
+      value: 'stored text',
+      writable: false,
     })
   })
 
@@ -109,7 +124,9 @@ describe('WorkspacePromptObservable', () => {
     modal.close()
     expect(modal.getSnapshot()).toEqual({
       open: false,
-      cwd: '/ws',
+      key: '/ws',
+      path: '/ws',
+      legacyPath: undefined,
       value: 'stored text',
       writable: false,
     })

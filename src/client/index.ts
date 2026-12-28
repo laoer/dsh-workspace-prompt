@@ -21,11 +21,17 @@
  * same form, plus the same arm chip per row. An **Add workspace** picker (fed
  * by the `useWorkspaces` standard hook) offers the registered workspaces that
  * have no prompt yet, and picks one into a fresh editable row.
+ *
+ * Keying: prompts and arm switches are keyed by Workspace id (DSH 0.4).
+ * Entries saved by older versions under the absolute directory stay readable
+ * and are migrated to the Workspace id by the next save, clear, or toggle.
  */
 
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type { ClientSessionContext } from '@deepseek-ai/dsh-client-ui-input-trigger/client'
 import type { CommandContribution, SelectOption } from '@deepseek-ai/dsh-client-ui-commands/client'
+// Type-only: the `ctx.commandUi` Context merge moved to the command service definition.
+import type {} from '@deepseek-ai/dsh-client-commands/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 // Type-only: the configuration-form service, its Context merge
 // (`ctx.configForms`), and the settings slot declarations
@@ -44,17 +50,20 @@ import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 // (remotes), and `ctx.slots` (ui-renderer) Context merges plus the global
 // `useWorkspaces` standard-hook merge (ui-workspace) into this program.
 import type {} from '@deepseek-ai/dsh-api-session-controller/client'
+// Type-only: the `ctx.workspaces` Context merge for Workspace identity.
+import type {} from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import { ENTRY_ID, type WorkspacePromptSettings } from '../prompt-settings.ts'
-import { promptFor, promptsView, setEnabled, setPrompt, unsetPrompt } from './config.ts'
+import { promptForKeys, promptsView, setEnabled, setPrompt, unsetPrompt } from './config.ts'
 import { WorkspacePromptModal } from './WorkspacePromptModal'
 import { WorkspacePromptChipEntry } from './WorkspacePromptToggle'
 import { WorkspacePromptsSection, type WorkspacePromptsSectionInjected } from './WorkspacePromptsSection'
 import { workspacePromptModal, workspacePrompts } from './stores'
+import { promptKeyTarget, workspaceForSession } from './workspaces'
 import { en, zh, type WorkspacePromptKey } from './locales'
 
-export const inject = ['slots', 'commandUi', 'sessions', 'remote', 'configForms', 'locale']
+export const inject = ['slots', 'commandUi', 'sessions', 'workspaces', 'remote', 'configForms', 'locale']
 
 declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
@@ -62,9 +71,30 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   }
 }
 
-/** Resolve the absolute working directory of the session the command targets. */
-function currentCwd(ctx: ClientContext, sessionId: SessionId): string | undefined {
-  return ctx.sessions.list.getSnapshot().byId[sessionId]?.cwd
+/** Where a session's prompt config lives and what the modal displays. */
+interface WorkspaceTarget {
+  /** Config key new writes address: Workspace id, or the fallback directory. */
+  key: string
+  /** Workspace main directory (or fallback session directory) shown to the user. */
+  path: string
+  /** Unique legacy directory key to clear in the same write. */
+  legacyPath?: string
+}
+
+/** Resolve the Workspace prompt target of the session the command targets. */
+function workspaceTarget(ctx: ClientContext, sessionId: SessionId): WorkspaceTarget | undefined {
+  const cwd = ctx.sessions.list.getSnapshot().byId[sessionId]?.cwd
+  const workspaces = ctx.workspaces.list.getSnapshot().items
+  const workspace = workspaceForSession(workspaces, sessionId, cwd)
+  if (workspace !== undefined) {
+    const target = promptKeyTarget(workspace.workspaceId, workspaces)
+    return {
+      key: target.key,
+      path: workspace.path,
+      ...(target.legacyPath === undefined ? {} : { legacyPath: target.legacyPath }),
+    }
+  }
+  return cwd === undefined ? undefined : { key: cwd, path: cwd }
 }
 
 /**
@@ -82,15 +112,15 @@ export function apply(ctx: ClientContext): void {
   const write = async (accepted: Promise<boolean>): Promise<void> => {
     if (!await accepted) throw new Error(t('error.rejected'))
   }
-  const save = async (cwd: string, text: string): Promise<void> => {
-    await write(setPrompt(form, cwd, text))
+  const save = async (key: string, text: string, legacyPath?: string): Promise<void> => {
+    await write(setPrompt(form, key, text, legacyPath))
   }
-  const clear = async (cwd: string): Promise<void> => {
-    await write(unsetPrompt(form, cwd))
+  const clear = async (key: string, legacyPath?: string): Promise<void> => {
+    await write(unsetPrompt(form, key, legacyPath))
   }
   /** Arm or disarm one workspace's prompt; the Host gates injection on it. */
-  const toggle = async (cwd: string, enabled: boolean): Promise<void> => {
-    await write(setEnabled(form, cwd, enabled))
+  const toggle = async (key: string, enabled: boolean, legacyPath?: string): Promise<void> => {
+    await write(setEnabled(form, key, enabled, legacyPath))
   }
   // Hand the persist verbs to the modal through the shared observable; `shell.overlay`
   // is a root-scoped slot whose entries receive no per-entry inject face.
@@ -101,8 +131,8 @@ export function apply(ctx: ClientContext): void {
   // the same verbs followed by a reload.
   workspacePrompts.handlers = {
     view: () => promptsView(form.getSnapshot()),
-    toggle: async (cwd, enabled) => {
-      await toggle(cwd, enabled)
+    toggle: async (key, enabled, legacyPath) => {
+      await toggle(key, enabled, legacyPath)
       await workspacePrompts.refresh()
     },
   }
@@ -117,9 +147,18 @@ export function apply(ctx: ClientContext): void {
   const sectionInjected: WorkspacePromptsSectionInjected = {
     hooks: { prompts: workspacePrompts },
     refresh: () => workspacePrompts.refresh(),
-    save: async (cwd, text) => { await save(cwd, text); await workspacePrompts.refresh() },
-    clear: async (cwd) => { await clear(cwd); await workspacePrompts.refresh() },
-    toggle: async (cwd, enabled) => { await toggle(cwd, enabled); await workspacePrompts.refresh() },
+    save: async (key, text, legacyPath) => {
+      await save(key, text, legacyPath)
+      await workspacePrompts.refresh()
+    },
+    clear: async (key, legacyPath) => {
+      await clear(key, legacyPath)
+      await workspacePrompts.refresh()
+    },
+    toggle: async (key, enabled, legacyPath) => {
+      await toggle(key, enabled, legacyPath)
+      await workspacePrompts.refresh()
+    },
   }
 
   // The composer arm chip: `conversation.input.left` is a list slot declared by
@@ -157,19 +196,24 @@ export function apply(ctx: ClientContext): void {
   const contribution: CommandContribution = {
     name: 'workspace-prompt',
     description: () => t('command.description'),
-    available: (session: ClientSessionContext): boolean => currentCwd(ctx, session.sessionId) !== undefined,
+    available: (session: ClientSessionContext): boolean => workspaceTarget(ctx, session.sessionId) !== undefined,
     ui: {
       kind: 'popupSelect',
       options: async (): Promise<readonly SelectOption[]> => [
         { id: 'open', label: t('command.open') },
       ],
       onSelect: async (_option: SelectOption, session: ClientSessionContext): Promise<void> => {
-        const cwd = currentCwd(ctx, session.sessionId)
-        if (cwd === undefined) return
+        const target = workspaceTarget(ctx, session.sessionId)
+        if (target === undefined) return
         // The form answers from the client's mirror of the Host document; wait
         // for its first answer so the modal echoes what the Host stores.
         await ctx.configForms.describe().ensure()
-        workspacePromptModal.open(cwd, promptFor(form, cwd))
+        workspacePromptModal.open(
+          target.key,
+          promptForKeys(form, [target.key, target.legacyPath]),
+          target.path,
+          target.legacyPath,
+        )
       },
     },
   }

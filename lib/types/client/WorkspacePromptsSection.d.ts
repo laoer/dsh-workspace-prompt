@@ -30,11 +30,11 @@ export interface WorkspacePromptsSectionInjected {
     /** Reload the overview from the persisted prompts. */
     refresh: () => Promise<void>;
     /** Persist (or replace) one workspace prompt, then reload. */
-    save: (cwd: string, text: string) => Promise<void>;
+    save: (key: string, text: string, legacyPath?: string) => Promise<void>;
     /** Remove one workspace prompt, then reload. */
-    clear: (cwd: string) => Promise<void>;
+    clear: (key: string, legacyPath?: string) => Promise<void>;
     /** Arm or disarm one workspace's prompt, then reload. */
-    toggle: (cwd: string, enabled: boolean) => Promise<void>;
+    toggle: (key: string, enabled: boolean, legacyPath?: string) => Promise<void>;
 }
 /** Component props composed by the slot machinery for the section entry. */
 export type WorkspacePromptsSectionProps = PropsRuntime<'settings.section'> & PropsLocale<'workspace-prompt'> & InjectFace<WorkspacePromptsSectionInjected>;

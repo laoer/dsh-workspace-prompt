@@ -29,7 +29,9 @@ import type { MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { HostObservable, InjectFace, PropsLocale, PropsRuntime, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { WorkspacePromptsState } from './stores'
 import { mergePromptRows, type WorkspacePromptRow } from './rows'
-import { unconfiguredWorkspaces, type WorkspaceForPicker } from './workspaces'
+import {
+  configuredWorkspaceIds, promptKeyTarget, unconfiguredWorkspaces, type WorkspaceForPicker,
+} from './workspaces'
 import css from './WorkspacePromptsSection.module.css'
 
 /** Registrant-side business face for the settings overview section. */
@@ -38,11 +40,11 @@ export interface WorkspacePromptsSectionInjected {
   /** Reload the overview from the persisted prompts. */
   refresh: () => Promise<void>
   /** Persist (or replace) one workspace prompt, then reload. */
-  save: (cwd: string, text: string) => Promise<void>
+  save: (key: string, text: string, legacyPath?: string) => Promise<void>
   /** Remove one workspace prompt, then reload. */
-  clear: (cwd: string) => Promise<void>
+  clear: (key: string, legacyPath?: string) => Promise<void>
   /** Arm or disarm one workspace's prompt, then reload. */
-  toggle: (cwd: string, enabled: boolean) => Promise<void>
+  toggle: (key: string, enabled: boolean, legacyPath?: string) => Promise<void>
 }
 
 /** Component props composed by the slot machinery for the section entry. */
@@ -91,6 +93,7 @@ function workspaceItemLabel(name: string, path: string): ReactNode {
 interface PromptRowProps {
   row: WorkspacePromptRow
   name: string
+  path: string
   open: boolean
   draft: string
   busy: boolean
@@ -116,7 +119,7 @@ interface PromptRowProps {
  * @returns the row and its inline editor when open.
  */
 function PromptRow({
-  row, name, open, draft, busy, disabled, switchBusy, switchReason, switchTitle, switchError, flash, error,
+  row, name, path, open, draft, busy, disabled, switchBusy, switchReason, switchTitle, switchError, flash, error,
   t, onOpen, onDraft, onSave, onClear, onCancel, onSwitch,
 }: PromptRowProps): JSX.Element {
   const preview = row.isNew ? t('settings.pendingPreview') : previewOf(row.text)
@@ -135,7 +138,7 @@ function PromptRow({
           type="button"
           className={css.rowMain}
           aria-expanded={open}
-          title={row.cwd}
+          title={path}
           onClick={onOpen}
         >
           <span className={css.folder}><IconFolderCloseRegular /></span>
@@ -254,41 +257,41 @@ export function WorkspacePromptsSection({
 }: WorkspacePromptsSectionProps): JSX.Element {
   const state: WorkspacePromptsState = usePrompts((value: WorkspacePromptsState) => value)
   const workspaces: WorkspacesSnapshot = useWorkspaces((value: WorkspacesSnapshot) => value)
-  const [pending, setPending] = useState<readonly { cwd: string }[]>([])
+  const [pending, setPending] = useState<readonly { key: string }[]>([])
   const [pickerOpen, setPickerOpen] = useState(false)
-  const [openCwd, setOpenCwd] = useState<string | undefined>(undefined)
+  const [openKey, setOpenKey] = useState<string | undefined>(undefined)
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [toggleBusy, setToggleBusy] = useState<string | null>(null)
   const [toggleError, setToggleError] = useState<string | null>(null)
-  const [flashCwd, setFlashCwd] = useState<string | null>(null)
+  const [flashKey, setFlashKey] = useState<string | null>(null)
 
   // The section mounts on each visit to the settings page: start from a fresh read.
   useEffect(() => { void refresh() }, [refresh])
 
   // Once a reload accounts a pending row's prompt, drop it from the local list.
   useEffect(() => {
-    setPending(previous => previous.filter(row => !state.entries.some(entry => entry.cwd === row.cwd)))
+    setPending(previous => previous.filter(row => !state.entries.some(entry => entry.key === row.key)))
   }, [state.entries])
 
   // An externally removed prompt closes its editor instead of leaving a stale one.
   useEffect(() => {
-    if (openCwd === undefined) return
-    const persisted = state.entries.some(entry => entry.cwd === openCwd)
-    const isPending = pending.some(row => row.cwd === openCwd)
+    if (openKey === undefined) return
+    const persisted = state.entries.some(entry => entry.key === openKey)
+    const isPending = pending.some(row => row.key === openKey)
     if (persisted || isPending) return
-    setOpenCwd(undefined)
+    setOpenKey(undefined)
     setDraft('')
     setError(null)
-  }, [openCwd, pending, state.entries])
+  }, [openKey, pending, state.entries])
 
   // The save/clear highlight fades on its own.
   useEffect(() => {
-    if (flashCwd === null) return
-    const timer = setTimeout(() => { setFlashCwd(null) }, 1200)
+    if (flashKey === null) return
+    const timer = setTimeout(() => { setFlashKey(null) }, 1200)
     return () => { clearTimeout(timer) }
-  }, [flashCwd])
+  }, [flashKey])
 
   // A refused switch reports itself for a moment, then clears.
   useEffect(() => {
@@ -297,15 +300,17 @@ export function WorkspacePromptsSection({
     return () => { clearTimeout(timer) }
   }, [toggleError])
 
-  const titleByPath = useMemo(() => {
-    const map = new Map<string, string>()
-    for (const workspace of workspaces.items) map.set(workspace.path, workspace.title)
-    return map
-  }, [workspaces.items])
+  const targetFor = useCallback(
+    (key: string) => promptKeyTarget(key, workspaces.items),
+    [workspaces.items],
+  )
 
   const nameFor = useCallback(
-    (cwd: string): string => titleByPath.get(cwd) ?? basenameOf(cwd),
-    [titleByPath],
+    (key: string): string => {
+      const target = targetFor(key)
+      return target.workspace?.title ?? basenameOf(target.workspace?.path ?? key)
+    },
+    [targetFor],
   )
 
   const rows = useMemo(
@@ -317,24 +322,21 @@ export function WorkspacePromptsSection({
   // at the top until it is saved, mirroring the original page's pending card.
   const orderedRows = useMemo(() => {
     const byName = (a: WorkspacePromptRow, b: WorkspacePromptRow): number =>
-      nameFor(a.cwd).localeCompare(nameFor(b.cwd)) || a.cwd.localeCompare(b.cwd)
+      nameFor(a.key).localeCompare(nameFor(b.key)) || a.key.localeCompare(b.key)
     return [
       ...rows.filter(row => row.isNew).sort(byName),
       ...rows.filter(row => !row.isNew).sort(byName),
     ]
   }, [nameFor, rows])
 
-  const configuredPaths = useMemo<ReadonlySet<string>>(
-    () => new Set(state.entries.map(entry => entry.cwd)),
-    [state.entries],
-  )
-  const excludedPaths = useMemo(
-    () => new Set<string>([...configuredPaths, ...pending.map(row => row.cwd)]),
-    [configuredPaths, pending],
-  )
+  const excludedWorkspaceIds = useMemo(() => {
+    const ids = configuredWorkspaceIds(state.entries.map(entry => entry.key), workspaces.items)
+    for (const row of pending) ids.add(row.key)
+    return ids
+  }, [state.entries, pending, workspaces.items])
   const addable = useMemo(
-    () => unconfiguredWorkspaces(workspaces.items, excludedPaths),
-    [workspaces.items, excludedPaths],
+    () => unconfiguredWorkspaces(workspaces.items, excludedWorkspaceIds),
+    [workspaces.items, excludedWorkspaceIds],
   )
 
   const workspacesReady = workspaces.phase === 'ready'
@@ -349,26 +351,26 @@ export function WorkspacePromptsSection({
     ? t('chip.skew.hint')
     : switchReason === 'readonly' ? t('chip.readonly.hint') : undefined
 
-  const openEditor = useCallback((cwd: string, text: string): void => {
-    setOpenCwd(cwd)
+  const openEditor = useCallback((key: string, text: string): void => {
+    setOpenKey(key)
     setDraft(text)
     setError(null)
   }, [])
 
   const closeEditor = useCallback((): void => {
-    setOpenCwd(undefined)
+    setOpenKey(undefined)
     setDraft('')
     setError(null)
   }, [])
 
-  const addWorkspace = (cwd: string): void => {
+  const addWorkspace = (workspaceId: string): void => {
     setPickerOpen(false)
-    setPending(previous => previous.some(row => row.cwd === cwd) ? previous : [...previous, { cwd }])
-    openEditor(cwd, '')
+    setPending(previous => previous.some(row => row.key === workspaceId) ? previous : [...previous, { key: workspaceId }])
+    openEditor(workspaceId, '')
   }
 
-  const cancelWorkspace = (cwd: string): void => {
-    setPending(previous => previous.filter(row => row.cwd !== cwd))
+  const cancelWorkspace = (key: string): void => {
+    setPending(previous => previous.filter(row => row.key !== key))
     closeEditor()
   }
 
@@ -376,10 +378,11 @@ export function WorkspacePromptsSection({
     setBusy(true)
     setError(null)
     try {
-      await save(row.cwd, draft)
-      setPending(previous => previous.filter(item => item.cwd !== row.cwd))
+      const target = targetFor(row.key)
+      await save(target.key, draft, target.legacyPath)
+      setPending(previous => previous.filter(item => item.key !== row.key && item.key !== target.key))
       closeEditor()
-      setFlashCwd(row.cwd)
+      setFlashKey(target.key)
     } catch (cause) {
       setError(messageOf(cause))
     } finally {
@@ -391,9 +394,10 @@ export function WorkspacePromptsSection({
     setBusy(true)
     setError(null)
     try {
-      await clear(row.cwd)
+      const target = targetFor(row.key)
+      await clear(target.key, target.legacyPath)
       closeEditor()
-      setFlashCwd(row.cwd)
+      setFlashKey(target.key)
     } catch (cause) {
       setError(messageOf(cause))
     } finally {
@@ -401,18 +405,19 @@ export function WorkspacePromptsSection({
     }
   }
 
-  const arm = (cwd: string, next: boolean): void => {
+  const arm = (row: WorkspacePromptRow, next: boolean): void => {
     if (switchReason !== 'none' || toggleBusy !== null) return
-    setToggleBusy(cwd)
+    const target = targetFor(row.key)
+    setToggleBusy(row.key)
     setToggleError(null)
-    void toggle(cwd, next)
-      .catch(() => { setToggleError(cwd) })
+    void toggle(target.key, next, target.legacyPath)
+      .catch(() => { setToggleError(row.key) })
       .finally(() => { setToggleBusy(null) })
   }
 
   const toggleRow = (row: WorkspacePromptRow): void => {
-    if (openCwd === row.cwd) closeEditor()
-    else openEditor(row.cwd, row.text)
+    if (openKey === row.key) closeEditor()
+    else openEditor(row.key, row.text)
   }
 
   const menuItems: MenuEntry[] = addable.length === 0
@@ -424,7 +429,7 @@ export function WorkspacePromptsSection({
     : [
         { type: 'label', id: 'heading', text: t('settings.add.header') },
         ...addable.map(workspace => ({
-          id: workspace.path,
+          id: workspace.workspaceId,
           label: workspaceItemLabel(workspace.title, workspace.path),
         })),
       ]
@@ -480,30 +485,34 @@ export function WorkspacePromptsSection({
             <p className={css.listHint}>{t('settings.emptyInline')}</p>
           )}
 
-          {orderedRows.map(row => (
-            <PromptRow
-              key={row.cwd}
-              row={row}
-              name={nameFor(row.cwd)}
-              open={openCwd === row.cwd}
-              draft={openCwd === row.cwd ? draft : ''}
-              busy={busy}
-              disabled={disabled}
-              switchBusy={toggleBusy !== null}
-              switchReason={switchReason}
-              switchTitle={switchTitle}
-              switchError={toggleError === row.cwd}
-              flash={flashCwd === row.cwd}
-              error={openCwd === row.cwd ? error : null}
-              t={t}
-              onOpen={() => { toggleRow(row) }}
-              onDraft={(text) => { setDraft(text); setError(null) }}
-              onSave={() => { void saveRow(row) }}
-              onClear={() => { void clearRow(row) }}
-              onCancel={() => { cancelWorkspace(row.cwd) }}
-              onSwitch={(next) => { arm(row.cwd, next) }}
-            />
-          ))}
+          {orderedRows.map((row) => {
+            const target = targetFor(row.key)
+            return (
+              <PromptRow
+                key={row.key}
+                row={row}
+                name={nameFor(row.key)}
+                path={target.workspace?.path ?? row.key}
+                open={openKey === row.key}
+                draft={openKey === row.key ? draft : ''}
+                busy={busy}
+                disabled={disabled}
+                switchBusy={toggleBusy !== null}
+                switchReason={switchReason}
+                switchTitle={switchTitle}
+                switchError={toggleError === row.key}
+                flash={flashKey === row.key || flashKey === target.key}
+                error={openKey === row.key ? error : null}
+                t={t}
+                onOpen={() => { toggleRow(row) }}
+                onDraft={(text) => { setDraft(text); setError(null) }}
+                onSave={() => { void saveRow(row) }}
+                onClear={() => { void clearRow(row) }}
+                onCancel={() => { cancelWorkspace(row.key) }}
+                onSwitch={(next) => { arm(row, next) }}
+              />
+            )
+          })}
 
           {orderedRows.length > 0 && addable.length > 0 && (
             <div className={css.divider} role="separator">
@@ -514,10 +523,10 @@ export function WorkspacePromptsSection({
 
           {addable.map(workspace => (
             <EmptyRow
-              key={workspace.path}
+              key={workspace.workspaceId}
               name={workspace.title}
               cwd={workspace.path}
-              flash={flashCwd === workspace.path}
+              flash={flashKey === workspace.workspaceId || flashKey === workspace.path}
               t={t}
             />
           ))}

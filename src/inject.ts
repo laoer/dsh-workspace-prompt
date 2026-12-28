@@ -10,10 +10,11 @@
 
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { ContextFormed, UserMessage } from '@deepseek-ai/dsh-llm'
+import type {} from '@deepseek-ai/dsh-llm/types'
 import type { SessionEvent } from '@deepseek-ai/dsh-session'
 import { name } from './identity.ts'
 
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
     /**
      * Standing per-workspace guidance the user configured. The kind is this
@@ -69,9 +70,31 @@ function isPromptMap(value: unknown): value is Record<string, unknown> {
  * @returns the configured prompt, or undefined when none stands.
  */
 export function promptFor(prompts: unknown, cwd: string): string | undefined {
+  return promptForAny(prompts, [cwd])
+}
+
+/**
+ * Read the first configured prompt among ordered candidate keys.
+ *
+ * The first key that is present in the map wins, in pre-step order: the
+ * Session's Workspace id first (DSH 0.4), then the legacy absolute directory
+ * key (DSH 0.3 configs). Presence is checked before reading, so an explicitly
+ * empty Workspace entry does not fall through to an older directory entry.
+ * @param prompts - the live `prompts` Config field value.
+ * @param keys - candidate keys in lookup order; undefined entries are skipped.
+ * @returns the configured prompt, or undefined when no candidate stands.
+ */
+export function promptForAny(
+  prompts: unknown,
+  keys: readonly (string | undefined)[],
+): string | undefined {
   if (!isPromptMap(prompts)) return undefined
-  const text = prompts[cwd]
-  return typeof text === 'string' ? text : undefined
+  for (const key of keys) {
+    if (key === undefined || !Object.hasOwn(prompts, key)) continue
+    const text = prompts[key]
+    return typeof text === 'string' ? text : undefined
+  }
+  return undefined
 }
 
 /**
@@ -86,8 +109,29 @@ export function promptFor(prompts: unknown, cwd: string): string | undefined {
  * @returns true only for an explicit `true` entry of that directory.
  */
 export function enabledFor(enabled: unknown, cwd: string): boolean {
+  return enabledForAny(enabled, [cwd])
+}
+
+/**
+ * Whether the first present candidate key is armed.
+ *
+ * The first candidate key present in the map decides, so a Workspace id entry
+ * set to `false` disarms that Workspace even if an older directory key still
+ * carries `true`. Every key absent yields false.
+ * @param enabled - the live `enabled` Config field value.
+ * @param keys - candidate keys in lookup order; undefined entries are skipped.
+ * @returns true only when the first present candidate is explicitly `true`.
+ */
+export function enabledForAny(
+  enabled: unknown,
+  keys: readonly (string | undefined)[],
+): boolean {
   if (!isPromptMap(enabled)) return false
-  return enabled[cwd] === true
+  for (const key of keys) {
+    if (key === undefined || !Object.hasOwn(enabled, key)) continue
+    return enabled[key] === true
+  }
+  return false
 }
 
 /** Minimal session surface the injection logic reads to detect prior injections. */

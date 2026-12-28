@@ -22,7 +22,7 @@ export interface WorkspacePromptChipInjected {
         prompts: HostObservable<WorkspacePromptsState>;
     };
     /** Arm or disarm one workspace's prompt. */
-    toggle: (cwd: string, enabled: boolean) => Promise<void>;
+    toggle: (key: string, enabled: boolean, legacyPath?: string) => Promise<void>;
 }
 /** Component props composed by the slot machinery for the composer occupant. */
 export type WorkspacePromptChipProps = PropsRuntime<'conversation.input.left'> & PropsLocale<'workspace-prompt'> & InjectFace<WorkspacePromptChipInjected>;
@@ -76,4 +76,4 @@ export declare function PromptToggleChip({ enabled, reason, phase, labels, onTog
  * @param props - composed slot props (Session identity plus the injected face).
  * @returns the chip, or null when this workspace has no prompt to arm.
  */
-export declare function WorkspacePromptChipEntry({ sessionId, useSessions, usePrompts, toggle, t, }: WorkspacePromptChipProps): JSX.Element | null;
+export declare function WorkspacePromptChipEntry({ sessionId, useSessions, useWorkspaces, usePrompts, toggle, t, }: WorkspacePromptChipProps): JSX.Element | null;

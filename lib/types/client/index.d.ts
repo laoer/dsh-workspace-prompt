@@ -21,6 +21,10 @@
  * same form, plus the same arm chip per row. An **Add workspace** picker (fed
  * by the `useWorkspaces` standard hook) offers the registered workspaces that
  * have no prompt yet, and picks one into a fresh editable row.
+ *
+ * Keying: prompts and arm switches are keyed by Workspace id (DSH 0.4).
+ * Entries saved by older versions under the absolute directory stay readable
+ * and are migrated to the Workspace id by the next save, clear, or toggle.
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis';
 import { type WorkspacePromptKey } from './locales';

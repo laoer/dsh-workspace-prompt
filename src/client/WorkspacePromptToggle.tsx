@@ -22,17 +22,20 @@ import type { HostObservable, InjectFace, PropsLocale, PropsRuntime } from '@dee
 // over. The selector parameters below carry explicit annotations, the same way
 // the settings section annotates its own hook call.
 import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
+// Type-only: the Workspace list snapshot the `useWorkspaces` standard seat selects over.
+import type { WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
 // Type-only: the `conversation.input.left` SlotMap key this entry contributes to.
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 // Type-only: the `sessionId` and `useSessions` standard props of a session-scope slot.
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import type { WorkspacePromptsState } from './stores'
+import { promptKeyTarget, workspaceForSession } from './workspaces'
 
 /** Registrant-side business face of the composer chip. */
 export interface WorkspacePromptChipInjected {
   hooks: { prompts: HostObservable<WorkspacePromptsState> }
   /** Arm or disarm one workspace's prompt. */
-  toggle: (cwd: string, enabled: boolean) => Promise<void>
+  toggle: (key: string, enabled: boolean, legacyPath?: string) => Promise<void>
 }
 
 /** Component props composed by the slot machinery for the composer occupant. */
@@ -186,12 +189,18 @@ export function PromptToggleChip({ enabled, reason, phase, labels, onToggle }: {
  * @returns the chip, or null when this workspace has no prompt to arm.
  */
 export function WorkspacePromptChipEntry({
-  sessionId, useSessions, usePrompts, toggle, t,
+  sessionId, useSessions, useWorkspaces, usePrompts, toggle, t,
 }: WorkspacePromptChipProps): JSX.Element | null {
   const cwd = useSessions((state: SessionListState) => state.byId[sessionId]?.cwd)
+  const workspaces = useWorkspaces((snapshot: WorkspaceSnapshot) => snapshot.items)
   const state: WorkspacePromptsState = usePrompts((value: WorkspacePromptsState) => value)
   const [phase, setPhase] = useState<PromptTogglePhase>('idle')
-  const entry = cwd === undefined ? undefined : state.entries.find(item => item.cwd === cwd)
+  const workspace = workspaceForSession(workspaces, sessionId, cwd)
+  const target = workspace === undefined ? undefined : promptKeyTarget(workspace.workspaceId, workspaces)
+  const entry = target !== undefined
+    ? state.entries.find(item => item.key === target.key)
+      ?? (target.legacyPath === undefined ? undefined : state.entries.find(item => item.key === target.legacyPath))
+    : cwd === undefined ? undefined : state.entries.find(item => item.key === cwd)
 
   // A refused write reports itself on the chip for a moment, then clears: the
   // store keeps the Host's value, so nothing else here has to roll back.
@@ -221,8 +230,10 @@ export function WorkspacePromptChipEntry({
   }
 
   const switchTo = (next: boolean): void => {
+    const key = target?.key ?? cwd
+    if (key === undefined) return
     setPhase('busy')
-    void toggle(entry.cwd, next)
+    void toggle(key, next, target?.legacyPath)
       .then(() => { setPhase('idle') })
       .catch(() => { setPhase('failed') })
   }

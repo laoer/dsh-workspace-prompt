@@ -4,8 +4,12 @@ import type { WorkspacePromptsView } from './config.ts'
 export interface WorkspacePromptModalState {
   /** Whether the modal is currently open. */
   open: boolean
-  /** Absolute workspace directory the modal is editing. */
-  cwd: string | undefined
+  /** Config key new writes address: Workspace id, or a legacy directory key. */
+  key: string | undefined
+  /** Workspace directory shown in the modal. */
+  path: string | undefined
+  /** Legacy directory key removed on save/clear when it uniquely belongs to this Workspace. */
+  legacyPath: string | undefined
   /** Current stored prompt text (echoed into the textarea on open). */
   value: string
   /** Whether the shared config form accepts writes; false disables both actions. */
@@ -14,10 +18,10 @@ export interface WorkspacePromptModalState {
 
 /** Persist/clear callbacks owned by the command half (which holds `ctx`). */
 export interface WorkspacePromptHandlers {
-  /** Persist (or replace) the prompt for one workspace directory. */
-  save: (cwd: string, text: string) => Promise<void>
-  /** Remove the configured prompt for one workspace directory. */
-  clear: (cwd: string) => Promise<void>
+  /** Persist (or replace) one prompt, clearing a legacy directory entry in the same write. */
+  save: (key: string, text: string, legacyPath?: string) => Promise<void>
+  /** Remove one prompt and its arm switch, including a legacy directory entry. */
+  clear: (key: string, legacyPath?: string) => Promise<void>
 }
 
 /**
@@ -29,7 +33,14 @@ export interface WorkspacePromptHandlers {
  */
 export class WorkspacePromptObservable {
   private readonly listeners = new Set<() => void>()
-  private state: WorkspacePromptModalState = { open: false, cwd: undefined, value: '', writable: false }
+  private state: WorkspacePromptModalState = {
+    open: false,
+    key: undefined,
+    path: undefined,
+    legacyPath: undefined,
+    value: '',
+    writable: false,
+  }
   /** Set by the command half at activation; undefined only before first activation. */
   handlers: WorkspacePromptHandlers | undefined
 
@@ -40,8 +51,8 @@ export class WorkspacePromptObservable {
     return () => { this.listeners.delete(listener) }
   }
 
-  open = (cwd: string, value: string): void => {
-    this.state = { ...this.state, open: true, cwd, value }
+  open = (key: string, value: string, path: string = key, legacyPath?: string): void => {
+    this.state = { ...this.state, open: true, key, path, legacyPath, value }
     this.emit()
   }
 
@@ -67,8 +78,8 @@ export const workspacePromptModal = new WorkspacePromptObservable()
 
 /** One configured workspace row in the settings overview. */
 export interface WorkspacePromptsEntry {
-  /** Absolute workspace directory. */
-  cwd: string
+  /** Persisted config key: Workspace id, or a legacy absolute directory. */
+  key: string
   /** Configured prompt text. */
   text: string
   /** Whether new sessions in this workspace inject the prompt. */
@@ -77,7 +88,7 @@ export interface WorkspacePromptsEntry {
 
 /** Live state of the settings overview listing every configured workspace. */
 export interface WorkspacePromptsState {
-  /** Configured entries, ordered by workspace directory. */
+  /** Configured entries, ordered by config key. */
   entries: readonly WorkspacePromptsEntry[]
   /** Config-form status: `loading` until the Host answers, then `ready` or `unavailable`. */
   status: WorkspacePromptsView['status']
@@ -92,7 +103,7 @@ export interface WorkspacePromptsHandlers {
   /** Read the shared config form's current state. */
   view: () => WorkspacePromptsView
   /** Arm or disarm one workspace's prompt, then republish the list. */
-  toggle: (cwd: string, enabled: boolean) => Promise<void>
+  toggle: (key: string, enabled: boolean, legacyPath?: string) => Promise<void>
 }
 
 /**
@@ -117,15 +128,15 @@ export class WorkspacePromptsObservable {
 
   /**
    * Replace the live state from one config-form read. Empty prompts are
-   * dropped and entries are ordered by workspace directory.
+   * dropped and entries are ordered by config key.
    * @param view - status, write permission, prompts, and arm switches read from the form.
    */
   adopt = (view: WorkspacePromptsView): void => {
     this.state = {
       entries: Object.entries(view.prompts)
         .filter(([, text]) => text.length > 0)
-        .map(([cwd, text]) => ({ cwd, text, enabled: view.enabled[cwd] === true }))
-        .sort((a, b) => a.cwd.localeCompare(b.cwd)),
+        .map(([key, text]) => ({ key, text, enabled: view.enabled[key] === true }))
+        .sort((a, b) => a.key.localeCompare(b.key)),
       status: view.status,
       writable: view.writable,
       switchSupported: view.switchSupported,

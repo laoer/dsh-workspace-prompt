@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 /**
  * The Web client consumes `lib/client.js` directly. Exercise its registration
- * boundary here: DSH 0.3 installs stylesheets from `meta()` instead of letting
+ * boundary here: DSH 0.4 installs stylesheets from `meta()` instead of letting
  * a plugin append its own style element while modules evaluate.
  */
 const root = fileURLToPath(new URL('..', import.meta.url))
@@ -33,7 +33,7 @@ function registration(): Registration {
   return loaded
 }
 
-describe('DSH 0.3 client bundle registration', () => {
+describe('DSH 0.4 client bundle registration', () => {
   it('registers renderer-owned stylesheet metadata at a package-relative path', () => {
     const loaded = registration()
     const stylesheet = loaded.meta?.().stylesheets?.[stylesheetPath]

@@ -26,9 +26,11 @@
  * `agent-instructions` reconciliation only manages its own
  * `kind: 'agent-instructions'` messages, so it never disturbs this one.
  *
- * Keying: prompts are keyed by the session's absolute working directory
- * (`SessionHeader.cwd`), the stable identity of the workspace the session runs
- * in. The client resolves the same `cwd` for the current session.
+ * Keying: prompts are keyed by the Workspace id that owns the session (DSH
+ * 0.4 workspace identity). The client resolves the same id from the session's
+ * Workspace membership. Entries saved by older versions under the absolute
+ * working directory (`SessionHeader.cwd`) remain readable as a fallback, with
+ * the Workspace id taking precedence when both exist.
  */
 import type { Context, Volatile } from '@deepseek-ai/cordis';
 import z from '@deepseek-ai/schemastery';

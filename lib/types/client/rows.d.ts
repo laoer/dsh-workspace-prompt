@@ -8,8 +8,8 @@
 import type { WorkspacePromptsEntry } from './stores';
 /** One card in the settings overview. */
 export interface WorkspacePromptRow {
-    /** Absolute workspace directory (the persisted prompt key). */
-    cwd: string;
+    /** Persisted config key: Workspace id, or a legacy absolute directory. */
+    key: string;
     /** Persisted prompt text ('' for a fresh pending row). */
     text: string;
     /** Whether the workspace's prompt is armed for injection (never true for a pending row). */
@@ -20,8 +20,8 @@ export interface WorkspacePromptRow {
 /**
  * Build the card list from persisted entries and pending (unsaved) rows.
  *
- * Invariant: exactly one card per directory. A pending row is rendered only
- * while its directory is still absent from the persisted list, so a save's
+ * Invariant: exactly one card per key. A pending row is rendered only
+ * while its key is still absent from the persisted list, so a save's
  * reload swaps the pending card for the persisted card in the same render —
  * same React key, no duplicate-key frame, and no dependence on a cleanup
  * effect's timing.
@@ -30,5 +30,5 @@ export interface WorkspacePromptRow {
  * @returns the card rows, pending (unsaved) cards first then persisted order.
  */
 export declare function mergePromptRows(entries: readonly WorkspacePromptsEntry[], pending: readonly {
-    cwd: string;
+    key: string;
 }[]): WorkspacePromptRow[];

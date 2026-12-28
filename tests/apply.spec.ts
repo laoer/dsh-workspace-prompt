@@ -36,12 +36,42 @@ interface FakeSettings {
   broken?: boolean
 }
 
+/** One Workspace row the fake registry answers with. */
+interface FakeWorkspace {
+  id: string
+  path: string
+  sessionIds: string[]
+}
+
+/** A minimal workspace registry for the Host identity lookup. */
+function fakeWorkspaceRegistry(workspaces: readonly FakeWorkspace[]): unknown {
+  const paths = new Map(workspaces.map(workspace => [`env-${workspace.id}`, workspace.path]))
+  return {
+    list: () => workspaces.map(workspace => ({
+      id: workspace.id,
+      defaultEnvironmentId: `env-${workspace.id}`,
+      sessionIds: workspace.sessionIds,
+    })),
+    environments: {
+      mainDirectory: (id: string) => {
+        const path = paths.get(id)
+        if (path === undefined) throw new Error(`unknown environment ${id}`)
+        return path
+      },
+    },
+  }
+}
+
 /**
  * A Cordis `ctx` stand-in that records the pre-step listener, the injected
  * services, and the settings presentation, plus the live prompt and arm maps
  * behind the Config references the loader would pass to `apply`.
  */
-function loadPlugin(questions?: FakeQuestions, ui: FakeSettings = { preference: 'zh' }): LoadedPlugin {
+function loadPlugin(
+  questions?: FakeQuestions,
+  ui: FakeSettings = { preference: 'zh' },
+  workspaces?: readonly FakeWorkspace[],
+): LoadedPlugin {
   const prompts: Record<string, string> = {}
   const enabled: Record<string, boolean> = {}
   const configured: Array<{ auto?: boolean }> = []
@@ -77,6 +107,9 @@ function loadPlugin(questions?: FakeQuestions, ui: FakeSettings = { preference: 
               : [{ ns: 'locale', value: { preference: ui.preference } }]
           },
         }
+      }
+      if (name === 'workspaceRegistry') {
+        return workspaces === undefined ? undefined : fakeWorkspaceRegistry(workspaces)
       }
       if (name !== 'userQuestions' || questions === undefined) return undefined
       return {
@@ -125,6 +158,7 @@ function fakeAgent(
       replace: () => {},
     },
     session: {
+      id: 's1',
       header: { cwd },
       surface,
       snapshotEvents: () => surface.events,
@@ -179,6 +213,127 @@ describe('apply', () => {
     expect(injected?.source).toEqual({ kind: 'workspace-prompt', form: 'instructions' })
     expect(injected?.content[0]).toMatchObject({ text: expect.stringContaining('回答问题要幽默风趣') })
     expect(result.messages.indexOf(injected!)).toBe(1)
+  })
+
+  it('injects the prompt keyed by the session Workspace id rather than its directory', async () => {
+    const loaded = loadPlugin(undefined, { preference: 'zh' }, [
+      { id: 'w-1', path: '/ws', sessionIds: ['s1'] },
+    ])
+    loaded.prompts['w-1'] = '按工作区 id 保存的提示词'
+    loaded.enabled['w-1'] = true
+    loaded.prompts['/ws'] = '旧目录键的提示词'
+    loaded.enabled['/ws'] = true
+    const user = human('hi')
+    const result = (await loaded.preStep(
+      { agent: fakeAgent('/ws'), messages: [user], turn: 1, step: 1, signal: signal() },
+      async () => decision([user]),
+    )) as { messages: UserMessage[] }
+
+    expect(injectedMessages(result)[0]?.content[0])
+      .toMatchObject({ text: expect.stringContaining('按工作区 id 保存的提示词') })
+    expect(injectedMessages(result)[0]?.content[0])
+      .not.toMatchObject({ text: expect.stringContaining('旧目录键的提示词') })
+  })
+
+  it('keeps reading a legacy directory entry for a migrated Workspace', async () => {
+    const loaded = loadPlugin(undefined, { preference: 'zh' }, [
+      { id: 'w-1', path: '/ws', sessionIds: ['s1'] },
+    ])
+    loaded.prompts['/ws'] = '升级前保存的提示词'
+    loaded.enabled['/ws'] = true
+    const user = human('hi')
+    const result = (await loaded.preStep(
+      { agent: fakeAgent('/ws'), messages: [user], turn: 1, step: 1, signal: signal() },
+      async () => decision([user]),
+    )) as { messages: UserMessage[] }
+
+    expect(injectedMessages(result)[0]?.content[0])
+      .toMatchObject({ text: expect.stringContaining('升级前保存的提示词') })
+  })
+
+  it('lets a disarmed Workspace id entry override an armed legacy directory entry', async () => {
+    const loaded = loadPlugin(undefined, { preference: 'zh' }, [
+      { id: 'w-1', path: '/ws', sessionIds: ['s1'] },
+    ])
+    loaded.prompts['w-1'] = 'workspace 文本'
+    loaded.enabled['w-1'] = false
+    loaded.prompts['/ws'] = 'legacy 文本'
+    loaded.enabled['/ws'] = true
+    const user = human('hi')
+    const result = (await loaded.preStep(
+      { agent: fakeAgent('/ws'), messages: [user], turn: 1, step: 1, signal: signal() },
+      async () => decision([user]),
+    )) as { messages: UserMessage[] }
+
+    expect(injectedMessages(result)).toHaveLength(0)
+  })
+
+  it('resolves a unique Workspace main directory before the Session is attached', async () => {
+    const loaded = loadPlugin(undefined, { preference: 'zh' }, [
+      { id: 'w-1', path: '/ws', sessionIds: [] },
+    ])
+    loaded.prompts['w-1'] = '按唯一主目录解析'
+    loaded.enabled['w-1'] = true
+    const user = human('hi')
+    const result = (await loaded.preStep(
+      { agent: fakeAgent('/ws'), messages: [user], turn: 1, step: 1, signal: signal() },
+      async () => decision([user]),
+    )) as { messages: UserMessage[] }
+
+    expect(injectedMessages(result)[0]?.content[0])
+      .toMatchObject({ text: expect.stringContaining('按唯一主目录解析') })
+  })
+
+  it('does not guess between Workspaces sharing a main directory', async () => {
+    const loaded = loadPlugin(undefined, { preference: 'zh' }, [
+      { id: 'w-1', path: '/shared', sessionIds: [] },
+      { id: 'w-2', path: '/shared', sessionIds: [] },
+    ])
+    loaded.prompts['w-1'] = 'one'
+    loaded.enabled['w-1'] = true
+    loaded.prompts['w-2'] = 'two'
+    loaded.enabled['w-2'] = true
+    const user = human('hi')
+    const result = (await loaded.preStep(
+      { agent: fakeAgent('/shared'), messages: [user], turn: 1, step: 1, signal: signal() },
+      async () => decision([user]),
+    )) as { messages: UserMessage[] }
+
+    expect(injectedMessages(result)).toHaveLength(0)
+  })
+
+  it('uses a resolved Workspace main directory instead of a divergent session cwd', async () => {
+    const loaded = loadPlugin(undefined, { preference: 'zh' }, [
+      { id: 'w-1', path: '/workspace-dir', sessionIds: ['s1'] },
+    ])
+    loaded.prompts['/workspace-dir'] = '按工作区主目录保存'
+    loaded.enabled['/workspace-dir'] = true
+    loaded.prompts['/session-cwd'] = '按会话 cwd 保存'
+    loaded.enabled['/session-cwd'] = true
+    const user = human('hi')
+    const result = (await loaded.preStep(
+      { agent: fakeAgent('/session-cwd'), messages: [user], turn: 1, step: 1, signal: signal() },
+      async () => decision([user]),
+    )) as { messages: UserMessage[] }
+
+    expect(injectedMessages(result)[0]?.content[0])
+      .toMatchObject({ text: expect.stringContaining('按工作区主目录保存') })
+  })
+
+  it('ignores a legacy directory entry when two Workspaces share that main directory', async () => {
+    const loaded = loadPlugin(undefined, { preference: 'zh' }, [
+      { id: 'w-1', path: '/shared', sessionIds: ['s1'] },
+      { id: 'w-2', path: '/shared', sessionIds: [] },
+    ])
+    loaded.prompts['/shared'] = '不再猜给哪个工作区'
+    loaded.enabled['/shared'] = true
+    const user = human('hi')
+    const result = (await loaded.preStep(
+      { agent: fakeAgent('/shared'), messages: [user], turn: 1, step: 1, signal: signal() },
+      async () => decision([user]),
+    )) as { messages: UserMessage[] }
+
+    expect(injectedMessages(result)).toHaveLength(0)
   })
 
   it('keeps the settled decision marks while folding the prompt in', async () => {

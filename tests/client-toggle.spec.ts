@@ -23,27 +23,44 @@ function storeState(overrides: Partial<WorkspacePromptsState> = {}): WorkspacePr
   return { entries: [], status: 'ready', writable: true, switchSupported: true, ...overrides }
 }
 
+/** One Workspace its session accounts to. */
+interface WorkspaceRow {
+  workspaceId: string
+  path: string
+  title: string
+  sessionIds: string[]
+}
+
+const WORKSPACE: WorkspaceRow = { workspaceId: 'w-1', path: '/ws', title: 'ws', sessionIds: ['s1'] }
+
 /** Props a session-scope slot entry receives for one scripted workspace. */
 function props(
   state: WorkspacePromptsState,
   cwd: string | undefined,
-  toggle: (cwd: string, enabled: boolean) => Promise<void> = async () => {},
+  toggle: (key: string, enabled: boolean, legacyPath?: string) => Promise<void> = async () => {},
+  workspaces?: readonly WorkspaceRow[],
 ): WorkspacePromptChipProps {
+  const items = workspaces ?? (cwd === undefined ? [] : [WORKSPACE])
   return {
     sessionId: 's1',
     useSessions: (select: (snapshot: unknown) => unknown) => select({ byId: { s1: { cwd } } }),
+    useWorkspaces: (select: (snapshot: unknown) => unknown) => select({ items }),
     usePrompts: (select: (snapshot: WorkspacePromptsState) => unknown) => select(state),
     toggle,
     t,
   } as unknown as WorkspacePromptChipProps
 }
 
-const render = (state: WorkspacePromptsState, cwd: string | undefined): string =>
-  renderToStaticMarkup(createElement(WorkspacePromptChipEntry, props(state, cwd)))
+const render = (
+  state: WorkspacePromptsState,
+  cwd: string | undefined,
+  workspaces?: readonly WorkspaceRow[],
+): string =>
+  renderToStaticMarkup(createElement(WorkspacePromptChipEntry, props(state, cwd, undefined, workspaces)))
 
 /** The state a workspace with a configured prompt reports for one switch value. */
 const chipState = (enabled: boolean, overrides: Partial<WorkspacePromptsState> = {}): WorkspacePromptsState =>
-  storeState({ entries: [{ cwd: '/ws', text: 'guidance', enabled }], ...overrides })
+  storeState({ entries: [{ key: 'w-1', text: 'guidance', enabled }], ...overrides })
 
 describe('WorkspacePromptChipEntry', () => {
   it('renders nothing for a workspace without a configured prompt', () => {
@@ -55,7 +72,36 @@ describe('WorkspacePromptChipEntry', () => {
   })
 
   it('renders nothing while another workspace is the one configured', () => {
-    expect(render(chipState(true), '/elsewhere')).toBe('')
+    expect(render(chipState(true, {
+      entries: [{ key: 'w-2', text: 'guidance', enabled: true }],
+    }), '/ws')).toBe('')
+  })
+
+  it('falls back to a legacy directory entry for the workspace', () => {
+    const markup = render(storeState({
+      entries: [{ key: '/ws', text: 'guidance', enabled: true }],
+    }), '/ws')
+    expect(markup).toContain(zh['chip.label.on'])
+  })
+
+  it('prefers the Workspace id entry over an older directory entry', () => {
+    const markup = render(storeState({
+      entries: [
+        { key: 'w-1', text: 'guidance', enabled: false },
+        { key: '/ws', text: 'guidance', enabled: true },
+      ],
+    }), '/ws')
+    expect(markup).toContain(zh['chip.label.off'])
+  })
+
+  it('ignores a legacy directory entry when two Workspaces share that directory', () => {
+    const markup = render(storeState({
+      entries: [{ key: '/ws', text: 'guidance', enabled: true }],
+    }), '/ws', [
+      WORKSPACE,
+      { workspaceId: 'w-2', path: '/ws', title: 'other', sessionIds: ['s2'] },
+    ])
+    expect(markup).toBe('')
   })
 
   it('shows the off chip as the plain control the siblings use, labelled with its state', () => {

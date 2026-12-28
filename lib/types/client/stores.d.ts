@@ -3,8 +3,12 @@ import type { WorkspacePromptsView } from './config.ts';
 export interface WorkspacePromptModalState {
     /** Whether the modal is currently open. */
     open: boolean;
-    /** Absolute workspace directory the modal is editing. */
-    cwd: string | undefined;
+    /** Config key new writes address: Workspace id, or a legacy directory key. */
+    key: string | undefined;
+    /** Workspace directory shown in the modal. */
+    path: string | undefined;
+    /** Legacy directory key removed on save/clear when it uniquely belongs to this Workspace. */
+    legacyPath: string | undefined;
     /** Current stored prompt text (echoed into the textarea on open). */
     value: string;
     /** Whether the shared config form accepts writes; false disables both actions. */
@@ -12,10 +16,10 @@ export interface WorkspacePromptModalState {
 }
 /** Persist/clear callbacks owned by the command half (which holds `ctx`). */
 export interface WorkspacePromptHandlers {
-    /** Persist (or replace) the prompt for one workspace directory. */
-    save: (cwd: string, text: string) => Promise<void>;
-    /** Remove the configured prompt for one workspace directory. */
-    clear: (cwd: string) => Promise<void>;
+    /** Persist (or replace) one prompt, clearing a legacy directory entry in the same write. */
+    save: (key: string, text: string, legacyPath?: string) => Promise<void>;
+    /** Remove one prompt and its arm switch, including a legacy directory entry. */
+    clear: (key: string, legacyPath?: string) => Promise<void>;
 }
 /**
  * Module-level observable backing the modal. `shell.overlay` is a root-scoped
@@ -31,7 +35,7 @@ export declare class WorkspacePromptObservable {
     handlers: WorkspacePromptHandlers | undefined;
     getSnapshot: () => WorkspacePromptModalState;
     subscribe: (listener: () => void) => (() => void);
-    open: (cwd: string, value: string) => void;
+    open: (key: string, value: string, path?: string, legacyPath?: string) => void;
     close: () => void;
     /** Adopt the shared config form's write permission. */
     setWritable: (writable: boolean) => void;
@@ -41,8 +45,8 @@ export declare class WorkspacePromptObservable {
 export declare const workspacePromptModal: WorkspacePromptObservable;
 /** One configured workspace row in the settings overview. */
 export interface WorkspacePromptsEntry {
-    /** Absolute workspace directory. */
-    cwd: string;
+    /** Persisted config key: Workspace id, or a legacy absolute directory. */
+    key: string;
     /** Configured prompt text. */
     text: string;
     /** Whether new sessions in this workspace inject the prompt. */
@@ -50,7 +54,7 @@ export interface WorkspacePromptsEntry {
 }
 /** Live state of the settings overview listing every configured workspace. */
 export interface WorkspacePromptsState {
-    /** Configured entries, ordered by workspace directory. */
+    /** Configured entries, ordered by config key. */
     entries: readonly WorkspacePromptsEntry[];
     /** Config-form status: `loading` until the Host answers, then `ready` or `unavailable`. */
     status: WorkspacePromptsView['status'];
@@ -64,7 +68,7 @@ export interface WorkspacePromptsHandlers {
     /** Read the shared config form's current state. */
     view: () => WorkspacePromptsView;
     /** Arm or disarm one workspace's prompt, then republish the list. */
-    toggle: (cwd: string, enabled: boolean) => Promise<void>;
+    toggle: (key: string, enabled: boolean, legacyPath?: string) => Promise<void>;
 }
 /**
  * Module-level observable backing the settings overview section, mirroring
@@ -82,7 +86,7 @@ export declare class WorkspacePromptsObservable {
     subscribe: (listener: () => void) => (() => void);
     /**
      * Replace the live state from one config-form read. Empty prompts are
-     * dropped and entries are ordered by workspace directory.
+     * dropped and entries are ordered by config key.
      * @param view - status, write permission, prompts, and arm switches read from the form.
      */
     adopt: (view: WorkspacePromptsView) => void;
